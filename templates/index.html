@@ -8,11 +8,11 @@
     :root {
       --bg-dark: #07090f;
       --bg-card: #12100d;
-      --bg-panel: #16140e;
-      --border-gold: rgba(245, 158, 11, 0.28);
+      --bg-panel: #18140e;
+      --border-gold: rgba(245, 185, 66, 0.28);
       --border-cyan: rgba(34, 211, 238, 0.35);
-      --gold: #f59e0b;
-      --gold-bright: #ffd159;
+      --gold: #f5b942;
+      --gold-bright: #ffd369;
       --cyan: #22d3ee;
       --emerald: #22c55e;
       --rose: #ef4444;
@@ -28,7 +28,7 @@
     }
 
     body {
-      background: radial-gradient(circle at top, #17130a 0%, var(--bg-dark) 65%);
+      background: radial-gradient(circle at top, #17130c 0%, var(--bg-dark) 65%);
       color: var(--text);
       min-height: 100vh;
     }
@@ -37,14 +37,14 @@
       display: none !important;
     }
 
-    /* LOGIN VIEW (No Forgot Password) */
     .login-wrap {
       min-height: 100vh;
       display: flex;
       align-items: center;
       justify-content: center;
       padding: 20px;
-      background: radial-gradient(circle at 50% 20%, rgba(34, 211, 238, 0.12), transparent 55%), var(--bg-dark);
+      background: radial-gradient(circle at 50% 20%, rgba(34, 211, 238, 0.12), transparent 55%),
+                  var(--bg-dark);
     }
 
     .login-card {
@@ -59,48 +59,54 @@
 
     .brand-badge {
       text-align: center;
-      margin-bottom: 22px;
+      margin-bottom: 20px;
     }
 
     .brand-logo {
       display: inline-block;
       padding: 10px 22px;
       border-radius: 12px;
-      font-size: 26px;
-      font-weight: 800;
+      font-size: 24px;
+      font-weight: 900;
       letter-spacing: 2px;
       color: var(--gold-bright);
-      background: rgba(245, 158, 11, 0.12);
+      background: rgba(245, 185, 66, 0.08);
       border: 1px solid var(--border-gold);
-      box-shadow: 0 0 24px rgba(245, 158, 11, 0.25);
+      box-shadow: 0 0 20px rgba(245, 185, 66, 0.2);
+      margin-bottom: 10px;
+    }
+
+    .brand-title {
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--text);
     }
 
     .brand-sub {
-      margin-top: 10px;
       font-size: 12px;
-      letter-spacing: 2px;
-      text-transform: uppercase;
-      color: var(--cyan);
+      color: var(--muted);
+      margin-top: 4px;
     }
 
     .field {
-      margin-bottom: 16px;
+      margin-bottom: 15px;
     }
 
     .field label {
       display: block;
       font-size: 12px;
-      color: var(--muted);
+      font-weight: 700;
+      color: var(--cyan);
       margin-bottom: 6px;
     }
 
     .field input,
     .field select {
       width: 100%;
-      padding: 12px 14px;
+      padding: 11px 13px;
       border-radius: 10px;
       border: 1px solid rgba(148, 163, 184, 0.25);
-      background: #070b14;
+      background: #070b13;
       color: var(--text);
       font-size: 14px;
       outline: none;
@@ -108,157 +114,155 @@
 
     .field input:focus,
     .field select:focus {
-      border-color: var(--cyan);
+      border-color: var(--gold);
+      box-shadow: 0 0 0 2px rgba(245, 185, 66, 0.15);
     }
 
-    .btn-login {
+    .btn-cyan {
       width: 100%;
-      padding: 13px;
+      padding: 12px;
       border: none;
       border-radius: 10px;
-      font-size: 14px;
-      font-weight: 700;
-      letter-spacing: 1px;
-      cursor: pointer;
+      background: linear-gradient(90deg, #06b6d4, #22d3ee);
       color: #041018;
-      background: linear-gradient(90deg, var(--cyan), #38bdf8);
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+      letter-spacing: 0.5px;
     }
 
-    .error-msg {
+    .err-msg {
       margin-top: 12px;
+      font-size: 12px;
       color: #f87171;
-      font-size: 13px;
       text-align: center;
       min-height: 18px;
     }
 
-    /* DASHBOARD VIEW */
-    .topbar {
+    .login-footer {
+      margin-top: 18px;
+      padding-top: 12px;
+      border-top: 1px solid rgba(148, 163, 184, 0.15);
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .app-shell {
+      display: flex;
+      min-height: 100vh;
+    }
+
+    .sidebar {
+      width: 220px;
+      background: #0e0b08;
+      border-right: 1px solid var(--border-gold);
+      padding: 18px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .side-brand {
+      font-size: 15px;
+      font-weight: 900;
+      color: var(--gold-bright);
+      padding: 8px 10px 14px;
+      border-bottom: 1px solid var(--border-gold);
+      margin-bottom: 6px;
+    }
+
+    .nav-btn {
+      width: 100%;
+      text-align: left;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .nav-btn.active,
+    .nav-btn:hover {
+      color: var(--gold-bright);
+      background: rgba(245, 185, 66, 0.1);
+      border-color: var(--border-gold);
+    }
+
+    .main-area {
+      flex: 1;
+      padding: 18px;
+      max-width: 1400px;
+      margin: 0 auto;
+      width: 100%;
+    }
+
+    .top-header {
+      background: linear-gradient(90deg, #1a140b, #14100a);
+      border: 1px solid var(--border-gold);
+      border-radius: 14px;
+      padding: 14px 18px;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      padding: 14px 20px;
-      background: rgba(18, 16, 13, 0.92);
-      border-bottom: 1px solid var(--border-gold);
-      position: sticky;
-      top: 0;
-      z-index: 20;
+      margin-bottom: 16px;
     }
 
-    .topbar-left {
+    .top-metrics {
       display: flex;
-      align-items: center;
-      gap: 12px;
-    }
-
-    .topbar-title {
-      font-size: 18px;
-      font-weight: 800;
-      color: var(--gold-bright);
-      letter-spacing: 1px;
-    }
-
-    .pill-live {
-      padding: 4px 10px;
-      border-radius: 999px;
-      font-size: 11px;
-      font-weight: 700;
-      background: rgba(34, 197, 94, 0.15);
-      color: #4ade80;
-      border: 1px solid rgba(34, 197, 94, 0.35);
-    }
-
-    .pill-live.stopped {
-      background: rgba(239, 68, 68, 0.15);
-      color: #f87171;
-      border-color: rgba(239, 68, 68, 0.35);
-    }
-
-    .topbar-right {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      font-size: 13px;
-    }
-
-    .btn-sm {
-      padding: 7px 12px;
-      border-radius: 8px;
-      border: 1px solid var(--border-gold);
-      background: #1d1911;
-      color: var(--gold-bright);
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-
-    .container {
-      max-width: 1180px;
-      margin: 0 auto;
-      padding: 20px;
-    }
-
-    .stats-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      flex-wrap: wrap;
       gap: 14px;
-      margin-bottom: 20px;
     }
 
-    .stat-card {
+    .metric-pill {
+      background: rgba(245, 185, 66, 0.08);
+      border: 1px solid var(--border-gold);
+      border-radius: 10px;
+      padding: 7px 12px;
+      font-size: 12px;
+    }
+
+    .metric-pill span {
+      color: var(--gold-bright);
+      font-weight: 800;
+      margin-left: 4px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+
+    @media (max-width: 900px) {
+      .app-shell { flex-direction: column; }
+      .sidebar { width: 100%; flex-direction: row; overflow-x: auto; }
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+
+    .card {
       background: var(--bg-card);
       border: 1px solid var(--border-gold);
       border-radius: 14px;
       padding: 16px;
     }
 
-    .stat-label {
-      font-size: 11px;
-      text-transform: uppercase;
-      letter-spacing: 1px;
-      color: var(--muted);
-    }
-
-    .stat-value {
-      margin-top: 8px;
-      font-size: 26px;
+    .card-title {
+      font-size: 14px;
       font-weight: 800;
       color: var(--gold-bright);
-    }
-
-    .stat-sub {
-      margin-top: 4px;
-      font-size: 12px;
-      color: var(--muted);
-    }
-
-    .main-grid {
-      display: grid;
-      grid-template-columns: 1.05fr 1fr;
-      gap: 18px;
-      margin-bottom: 20px;
-    }
-
-    @media (max-width: 860px) {
-      .main-grid {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    .panel {
-      background: var(--bg-panel);
-      border: 1px solid var(--border-gold);
-      border-radius: 14px;
-      padding: 18px;
-    }
-
-    .panel-title {
-      font-size: 15px;
-      font-weight: 700;
-      color: var(--gold-bright);
-      margin-bottom: 14px;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
     }
 
     .mode-grid {
@@ -269,35 +273,27 @@
     }
 
     .mode-btn {
-      padding: 12px;
+      padding: 11px 10px;
       border-radius: 10px;
-      border: 1px solid rgba(245, 158, 11, 0.25);
-      background: #0d0c09;
+      border: 1px solid rgba(245, 185, 66, 0.25);
+      background: var(--bg-panel);
       color: var(--text);
-      text-align: left;
+      font-size: 12px;
+      font-weight: 800;
       cursor: pointer;
+      text-align: center;
     }
 
     .mode-btn.active {
-      border-color: var(--gold-bright);
-      background: rgba(245, 158, 11, 0.16);
-      box-shadow: 0 0 15px rgba(245, 158, 11, 0.18);
-    }
-
-    .mode-btn strong {
-      display: block;
-      font-size: 13px;
-      color: var(--gold-bright);
-    }
-
-    .mode-btn span {
-      font-size: 11px;
-      color: var(--muted);
+      border-color: var(--cyan);
+      background: rgba(34, 211, 238, 0.14);
+      color: var(--cyan);
+      box-shadow: 0 0 14px rgba(34, 211, 238, 0.2);
     }
 
     .action-row {
       display: grid;
-      grid-template-columns: 1.4fr 0.8fr;
+      grid-template-columns: 1.5fr 1fr;
       gap: 10px;
       margin-top: 8px;
     }
@@ -306,401 +302,595 @@
       padding: 12px;
       border: none;
       border-radius: 10px;
-      font-weight: 800;
+      background: linear-gradient(90deg, #f59e0b, #f5b942);
+      color: #140e04;
       font-size: 13px;
+      font-weight: 900;
       cursor: pointer;
-      color: #1c1200;
-      background: linear-gradient(90deg, var(--gold), var(--gold-bright));
     }
 
     .btn-stop {
       padding: 12px;
-      border-radius: 10px;
       border: 1px solid rgba(239, 68, 68, 0.5);
-      background: rgba(239, 68, 68, 0.14);
+      border-radius: 10px;
+      background: rgba(239, 68, 68, 0.16);
       color: #fca5a5;
-      font-weight: 700;
       font-size: 13px;
+      font-weight: 800;
       cursor: pointer;
     }
 
     .logs-box {
-      height: 265px;
-      overflow-y: auto;
-      background: #080a0f;
-      border: 1px solid rgba(148, 163, 184, 0.18);
+      background: #090806;
+      border: 1px solid rgba(245, 185, 66, 0.2);
       border-radius: 10px;
       padding: 12px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      height: 265px;
+      overflow-y: auto;
+      font-family: Consolas, monospace;
       font-size: 12px;
       line-height: 1.55;
-      color: #cbd5e1;
     }
 
-    .logs-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 10px;
+    .log-line {
+      margin-bottom: 4px;
+      word-break: break-word;
     }
 
-    .squad-list {
+    .log-time { color: var(--muted); }
+    .log-ok { color: #4ade80; }
+    .log-warn { color: #fbbf24; }
+    .log-err { color: #f87171; }
+    .log-info { color: #67e8f9; }
+
+    .squads-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
       gap: 12px;
-      margin-bottom: 20px;
+      margin-bottom: 16px;
     }
 
     .squad-card {
-      background: var(--bg-card);
+      background: var(--bg-panel);
       border: 1px solid var(--border-gold);
       border-radius: 12px;
-      padding: 14px;
+      padding: 12px;
     }
 
-    .creds-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 12px;
-      align-items: end;
+    .squad-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--gold-bright);
+      margin-bottom: 6px;
     }
 
-    .status-note {
+    .squad-meta {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    .squad-glory {
+      font-size: 13px;
+      font-weight: 800;
+      color: #4ade80;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+
+    th, td {
+      padding: 9px 10px;
+      border-bottom: 1px solid rgba(245, 185, 66, 0.14);
+      text-align: left;
+    }
+
+    th {
+      color: var(--gold-bright);
+      font-weight: 800;
+    }
+
+    .status-pill {
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+      background: rgba(34, 197, 94, 0.15);
+      color: #4ade80;
+    }
+
+    .status-pill.paused {
+      background: rgba(239, 68, 68, 0.18);
+      color: #fca5a5;
+    }
+
+    .toast {
       margin-top: 10px;
       font-size: 12px;
-      color: var(--cyan);
-      min-height: 16px;
+      color: #4ade80;
+      min-height: 18px;
     }
   </style>
 </head>
 <body>
-  <!-- LOGIN SCREEN -->
-  <div id="loginView" class="login-wrap">
+
+  <section id="loginView" class="login-wrap">
     <div class="login-card">
       <div class="brand-badge">
         <div class="brand-logo">BHX</div>
-        <div class="brand-sub">BR RANK GLORY · CONTROL PANEL</div>
+        <div class="brand-title">BHX BR RANK GLORY</div>
+        <div class="brand-sub">Bhanu Control Panel · OB55 Automation</div>
       </div>
-      <div class="field">
-        <label for="loginUser">Username</label>
-        <input id="loginUser" type="text" placeholder="Enter username" autocomplete="username" />
+
+      <form id="loginForm">
+        <div class="field">
+          <label for="loginUser">Username</label>
+          <input id="loginUser" type="text" placeholder="Enter Username" required autocomplete="username" />
+        </div>
+        <div class="field">
+          <label for="loginPass">Password</label>
+          <input id="loginPass" type="password" placeholder="Enter Password" required autocomplete="current-password" />
+        </div>
+        <button type="submit" class="btn-cyan">LOGIN TO PANEL →</button>
+        <div id="loginError" class="err-msg"></div>
+      </form>
+
+      <div class="login-footer">
+        <span>BHX GG BOT</span>
+        <span>IND | BD</span>
       </div>
-      <div class="field">
-        <label for="loginPass">Password</label>
-        <input id="loginPass" type="password" placeholder="Enter password" autocomplete="current-password" />
-      </div>
-      <button id="loginBtn" class="btn-login" type="button">LOGIN TO PANEL</button>
-      <div id="loginError" class="error-msg"></div>
     </div>
-  </div>
+  </section>
 
-  <!-- DASHBOARD SCREEN -->
-  <div id="dashboardView" class="hidden">
-    <header class="topbar">
-      <div class="topbar-left">
-        <div class="topbar-title">BHX BR RANK GLORY</div>
-        <span id="liveBadge" class="pill-live stopped">STOPPED</span>
+  <section id="dashboardView" class="app-shell hidden">
+    <aside class="sidebar">
+      <div class="side-brand">BHX GLORY PANEL</div>
+      <button class="nav-btn active" data-tab="tabControl" onclick="switchTab('tabControl', this)">⚡ Glory Controller</button>
+      <button class="nav-btn" data-tab="tabSquads" onclick="switchTab('tabSquads', this)">🛡️ Active Squads</button>
+      <button id="navSettingsBtn" class="nav-btn hidden" data-tab="tabSettings" onclick="switchTab('tabSettings', this)">⚙️ Admin Settings</button>
+      <button class="nav-btn" onclick="logoutUser()">🚪 Logout</button>
+    </aside>
+
+    <main class="main-area">
+      <header class="top-header">
+        <div>
+          <div style="font-size: 16px; font-weight: 900; color: var(--gold-bright);">
+            BHX GUILD GLORY CONTROLLER
+          </div>
+          <div style="font-size: 12px; color: var(--muted);">
+            Owner: <strong id="ownerLabel" style="color: var(--cyan);">Bhanu</strong> · BR Ranked Glory
+          </div>
+        </div>
+        <div class="top-metrics">
+          <div class="metric-pill">Active Bots:<span id="mBots">0</span></div>
+          <div class="metric-pill">Live Glory:<span id="mGlory">0</span></div>
+          <div class="metric-pill">Matches:<span id="mMatches">0</span></div>
+          <div class="metric-pill">Region:<span id="mRegion">IND</span></div>
+        </div>
+      </header>
+
+      <div id="tabControl">
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-title">
+              <span>START GLORY PUSH</span>
+              <span id="selectedModeTag" style="color: var(--cyan); font-size: 12px;">4 Bots (1 Squad)</span>
+            </div>
+
+            <div class="mode-grid">
+              <button type="button" class="mode-btn active" data-mode="4" onclick="selectMode(4, '4 Bots (1 Squad)', this)">
+                1. 4 Bots (1 Squad)
+              </button>
+              <button type="button" class="mode-btn" data-mode="8" onclick="selectMode(8, '8 Bots (2 Squads)', this)">
+                2. 8 Bots (2 Squads)
+              </button>
+              <button type="button" class="mode-btn" data-mode="12" onclick="selectMode(12, '12 Bots (3 Squads)', this)">
+                3. 12 Bots (3 Squads)
+              </button>
+              <button type="button" class="mode-btn" data-mode="renewal" onclick="selectMode('renewal', '4. Renewal', this)">
+                4. Renewal
+              </button>
+            </div>
+
+            <div class="field">
+              <label for="regionSelect">Server Region</label>
+              <select id="regionSelect" onchange="updateRegionBadge()">
+                <option value="IND">India (IND)</option>
+                <option value="BD">Bangladesh (BD)</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="guildUidInput">Guild ID / UID</label>
+              <input id="guildUidInput" type="text" placeholder="e.g. 3057298284 या Captain UID" />
+            </div>
+
+            <div class="action-row">
+              <button type="button" class="btn-start" onclick="startPush()">▶ START PUSH</button>
+              <button type="button" class="btn-stop" onclick="stopPush()">■ STOP</button>
+            </div>
+
+            <div id="controlToast" class="toast"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">
+              <span>LIVE MATCH LOGS</span>
+              <button type="button" onclick="clearLogs()" style="background:none;border:1px solid var(--border-gold);color:var(--gold-bright);padding:3px 9px;border-radius:6px;cursor:pointer;font-size:11px;">
+                Clear
+              </button>
+            </div>
+            <div id="liveLogsBox" class="logs-box"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>ACTIVE SQUADS & GLORY OVERVIEW</span>
+            <span id="squadSummaryText" style="font-size:12px;color:var(--muted);">0 Squads Active</span>
+          </div>
+          <div id="activeSquadsGrid" class="squads-grid"></div>
+        </div>
       </div>
-      <div class="topbar-right">
-        <span>Admin: <strong id="adminLabel">BHX-BOT</strong></span>
-        <button id="logoutBtn" class="btn-sm" type="button">Logout</button>
+
+      <div id="tabSquads" class="hidden">
+        <div class="card" style="margin-bottom:16px;">
+          <div class="card-title"><span>SQUAD BREAKDOWN (MEMBERS & GLORY)</span></div>
+          <div id="detailedSquadsGrid" class="squads-grid"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span>BOT ACCOUNTS STATUS</span></div>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Bot / UID</th>
+                  <th>Squad</th>
+                  <th>Region</th>
+                  <th>Level</th>
+                  <th>Matches</th>
+                  <th>Glory</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="botsTableBody"></tbody>
+            </table>
+          </div>
+        </div>
       </div>
-    </header>
 
-    <main class="container">
-      <!-- TOP STATS -->
-      <section class="stats-grid">
-        <div class="stat-card">
-          <div class="stat-label">Active Bots</div>
-          <div id="statBots" class="stat-value">0 / 4</div>
-          <div id="statBotsSub" class="stat-sub">Ready to deploy</div>
+      <div id="tabSettings" class="hidden">
+        <div class="card" style="max-width: 520px;">
+          <div class="card-title"><span>OWNER CREDENTIALS SETTINGS (ADMIN ONLY)</span></div>
+          <form id="settingsForm">
+            <div class="field">
+              <label for="currentPassInput">Current Password</label>
+              <input id="currentPassInput" type="password" placeholder="Enter Current Password" required />
+            </div>
+            <div class="field">
+              <label for="newUserInput">New Username</label>
+              <input id="newUserInput" type="text" placeholder="New Username (e.g. BHX-BOT)" required />
+            </div>
+            <div class="field">
+              <label for="newPassInput">New Password</label>
+              <input id="newPassInput" type="password" placeholder="New Password (min 4 chars)" required />
+            </div>
+            <button type="submit" class="btn-start">💾 SAVE USERNAME & PASSWORD</button>
+            <div id="settingsToast" class="toast"></div>
+          </form>
         </div>
-        <div class="stat-card">
-          <div class="stat-label">Active Squads</div>
-          <div id="statSquads" class="stat-value">0</div>
-          <div class="stat-sub">4 bots per squad</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-label">Matches Played</div>
-          <div id="statMatches" class="stat-value">0</div>
-          <div class="stat-sub">Completed BR rounds</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-label">Glory Earned</div>
-          <div id="statGlory" class="stat-value">0</div>
-          <div id="statRegionSub" class="stat-sub">Region: IND</div>
-        </div>
-      </section>
-
-      <!-- CONTROLS & LIVE LOGS -->
-      <section class="main-grid">
-        <div class="panel">
-          <div class="panel-title">Push &amp; Squad Controls</div>
-
-          <div class="mode-grid">
-            <button type="button" class="mode-btn active" data-bots="4">
-              <strong>1. 4 Bots (1 Squad)</strong>
-              <span>Single squad push</span>
-            </button>
-            <button type="button" class="mode-btn" data-bots="8">
-              <strong>2. 8 Bots (2 Squads)</strong>
-              <span>Dual squad push</span>
-            </button>
-            <button type="button" class="mode-btn" data-bots="12">
-              <strong>3. 12 Bots (3 Squads)</strong>
-              <span>Triple squad push</span>
-            </button>
-            <button type="button" class="mode-btn" data-bots="4" data-renewal="1">
-              <strong>4. Renewal</strong>
-              <span>Resume saved bot pool</span>
-            </button>
-          </div>
-
-          <div class="field">
-            <label for="regionSelect">Server Region</label>
-            <select id="regionSelect">
-              <option value="IND">India (IND)</option>
-              <option value="BD">Bangladesh (BD)</option>
-            </select>
-          </div>
-
-          <div class="field">
-            <label for="targetIdInput">Guild ID / UID</label>
-            <input id="targetIdInput" type="text" placeholder="e.g. 3057298284 या Captain UID" />
-          </div>
-
-          <div class="action-row">
-            <button id="startBtn" class="btn-start" type="button">▶ START PUSH</button>
-            <button id="stopBtn" class="btn-stop" type="button">■ STOP</button>
-          </div>
-          <div id="controlNote" class="status-note"></div>
-        </div>
-
-        <div class="panel">
-          <div class="logs-header">
-            <div class="panel-title" style="margin-bottom:0;">Live Match Logs</div>
-            <button id="clearLogsBtn" class="btn-sm" type="button">Clear</button>
-          </div>
-          <div id="logsBox" class="logs-box"></div>
-        </div>
-      </section>
-
-      <!-- ACTIVE SQUADS -->
-      <section class="panel" style="margin-bottom:20px;">
-        <div class="panel-title">Active Squads &amp; Glory Overview</div>
-        <div id="squadsContainer" class="squad-list"></div>
-      </section>
-
-      <!-- CREDENTIALS UPDATE -->
-      <section class="panel">
-        <div class="panel-title">Update Panel Username &amp; Password</div>
-        <div class="creds-grid">
-          <div class="field" style="margin-bottom:0;">
-            <label for="newUserInput">New Username</label>
-            <input id="newUserInput" type="text" placeholder="BHX-BOT" />
-          </div>
-          <div class="field" style="margin-bottom:0;">
-            <label for="newPassInput">New Password</label>
-            <input id="newPassInput" type="password" placeholder="Enter new password" />
-          </div>
-          <button id="saveCredsBtn" class="btn-sm" style="padding:12px 16px;" type="button">Save Credentials</button>
-        </div>
-        <div id="credsNote" class="status-note"></div>
-      </section>
+      </div>
     </main>
-  </div>
+  </section>
 
   <script>
-    let authToken = localStorage.getItem("bhx_token") || "";
-    let selectedBots = 4;
+    let currentMode = 4;
     let pollTimer = null;
+    let isAdminUser = false;
 
-    const loginView = document.getElementById("loginView");
-    const dashboardView = document.getElementById("dashboardView");
-    const loginError = document.getElementById("loginError");
-
-    function headers(extra = {}) {
-      const h = { "Content-Type": "application/json", ...extra };
-      if (authToken) h["Authorization"] = `Bearer ${authToken}`;
-      return h;
+    function applyAdminVisibility(adminFlag) {
+      isAdminUser = !!adminFlag;
+      const navBtn = document.getElementById("navSettingsBtn");
+      if (navBtn) {
+        navBtn.classList.toggle("hidden", !isAdminUser);
+      }
+      if (!isAdminUser) {
+        const settingsTab = document.getElementById("tabSettings");
+        if (settingsTab && !settingsTab.classList.contains("hidden")) {
+          const firstNav = document.querySelector('.nav-btn[data-tab="tabControl"]');
+          switchTab("tabControl", firstNav);
+        }
+      }
     }
 
-    async function doLogin() {
-      loginError.textContent = "";
-      const username = document.getElementById("loginUser").value.trim();
-      const password = document.getElementById("loginPass").value.trim();
-
-      const res = await fetch("/api/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username, password }),
-      });
-      const data = await res.json();
-      if (!res.ok || !data.ok) {
-        loginError.textContent = data.error || "Login failed";
+    function switchTab(tabId, btnEl) {
+      if (tabId === "tabSettings" && !isAdminUser) {
         return;
       }
-      authToken = data.token;
-      localStorage.setItem("bhx_token", authToken);
-      showDashboard(data.username);
+      ["tabControl", "tabSquads", "tabSettings"].forEach(id => {
+        document.getElementById(id).classList.toggle("hidden", id !== tabId);
+      });
+      document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+      if (btnEl) btnEl.classList.add("active");
     }
 
-    function showDashboard(username) {
-      loginView.classList.add("hidden");
-      dashboardView.classList.remove("hidden");
-      if (username) {
-        document.getElementById("adminLabel").textContent = username;
-        document.getElementById("newUserInput").value = username;
-      }
-      refreshStatus();
-      if (pollTimer) clearInterval(pollTimer);
-      pollTimer = setInterval(refreshStatus, 2000);
+    function selectMode(modeVal, labelText, el) {
+      currentMode = modeVal;
+      document.getElementById("selectedModeTag").textContent = labelText;
+      document.querySelectorAll(".mode-btn").forEach(b => b.classList.remove("active"));
+      if (el) el.classList.add("active");
+    }
+
+    function updateRegionBadge() {
+      document.getElementById("mRegion").textContent = document.getElementById("regionSelect").value;
     }
 
     function showLogin() {
-      if (pollTimer) clearInterval(pollTimer);
-      dashboardView.classList.add("hidden");
-      loginView.classList.remove("hidden");
+      applyAdminVisibility(false);
+      document.getElementById("loginView").classList.remove("hidden");
+      document.getElementById("dashboardView").classList.add("hidden");
+      if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
     }
 
-    async function refreshStatus() {
-      const res = await fetch("/api/status", { headers: headers() });
-      if (res.status === 401) {
-        localStorage.removeItem("bhx_token");
-        authToken = "";
-        showLogin();
+    function showDashboard(username, adminFlag = false) {
+      document.getElementById("loginView").classList.add("hidden");
+      document.getElementById("dashboardView").classList.remove("hidden");
+      applyAdminVisibility(adminFlag);
+      if (isAdminUser) {
+        document.getElementById("newUserInput").value = username || "BHX-BOT";
+      }
+      refreshAll();
+      if (!pollTimer) pollTimer = setInterval(refreshAll, 2500);
+    }
+
+    document.getElementById("loginForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const errEl = document.getElementById("loginError");
+      errEl.textContent = "";
+      const username = document.getElementById("loginUser").value.trim();
+      const password = document.getElementById("loginPass").value;
+      try {
+        const res = await fetch("/api/auth/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ username, password }),
+        });
+        const data = await res.json();
+        if (data.ok) {
+          showDashboard(data.username || username, !!data.is_admin);
+        } else {
+          errEl.textContent = data.error || "Invalid username or password";
+        }
+      } catch (err) {
+        errEl.textContent = "Server connection error";
+      }
+    });
+
+    async function logoutUser() {
+      await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+      showLogin();
+    }
+
+    async function startPush() {
+      const toast = document.getElementById("controlToast");
+      const region = document.getElementById("regionSelect").value;
+      const guildUid = document.getElementById("guildUidInput").value.trim();
+      toast.style.color = "#67e8f9";
+      toast.textContent = "Sending push command...";
+      try {
+        const res = await fetch("/api/user/start_guild", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            mode: currentMode,
+            region: region,
+            clan_id: guildUid,
+            guild_id: guildUid,
+          }),
+        });
+        const data = await res.json();
+        if (data.ok) {
+          toast.style.color = "#4ade80";
+          toast.textContent = data.message || "BHX Glory Push started!";
+          refreshAll();
+        } else {
+          toast.style.color = "#f87171";
+          toast.textContent = data.error || "Could not start push";
+        }
+      } catch (err) {
+        toast.style.color = "#f87171";
+        toast.textContent = "Request failed";
+      }
+    }
+
+    async function stopPush() {
+      const toast = document.getElementById("controlToast");
+      try {
+        const res = await fetch("/api/account/pause_all", { method: "POST" });
+        const data = await res.json();
+        toast.style.color = "#fbbf24";
+        toast.textContent = data.all_paused ? "All bots paused / stopped." : "Bots resumed.";
+        refreshAll();
+      } catch (err) {
+        toast.style.color = "#f87171";
+        toast.textContent = "Stop request failed";
+      }
+    }
+
+    async function clearLogs() {
+      await fetch("/api/logs/clear", { method: "POST" }).catch(() => {});
+      document.getElementById("liveLogsBox").innerHTML = "";
+    }
+
+    document.getElementById("settingsForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const toast = document.getElementById("settingsToast");
+      if (!isAdminUser) {
+        toast.style.color = "#f87171";
+        toast.textContent = "Only Admin can update credentials.";
         return;
       }
-      const data = await res.json();
-      if (!data.ok) return;
-
-      document.getElementById("adminLabel").textContent = data.username || "BHX-BOT";
-      const badge = document.getElementById("liveBadge");
-      if (data.running) {
-        badge.textContent = "LIVE";
-        badge.classList.remove("stopped");
-      } else {
-        badge.textContent = "STOPPED";
-        badge.classList.add("stopped");
+      const oldPassword = document.getElementById("currentPassInput").value;
+      const newUsername = document.getElementById("newUserInput").value.trim();
+      const newPassword = document.getElementById("newPassInput").value;
+      try {
+        const res = await fetch("/api/user/change_password", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            old_password: oldPassword,
+            new_username: newUsername,
+            new_password: newPassword,
+          }),
+        });
+        const data = await res.json();
+        if (data.ok) {
+          toast.style.color = "#4ade80";
+          toast.textContent = "Username & Password updated successfully!";
+          document.getElementById("currentPassInput").value = "";
+          document.getElementById("newPassInput").value = "";
+          if (data.username) document.getElementById("newUserInput").value = data.username;
+        } else {
+          toast.style.color = "#f87171";
+          toast.textContent = data.error || "Update failed";
+        }
+      } catch (err) {
+        toast.style.color = "#f87171";
+        toast.textContent = "Error updating credentials";
       }
+    });
 
-      document.getElementById("statBots").textContent = `${data.active_bots} / ${data.requested_bots}`;
-      document.getElementById("statBotsSub").textContent = data.running
-        ? `Running ${data.requested_bots} bots (${data.region})`
-        : "Stopped (same bots saved)";
-      document.getElementById("statSquads").textContent = `${data.active_squads}`;
-      document.getElementById("statMatches").textContent = `${data.matches_played}`;
-      document.getElementById("statGlory").textContent = `${data.glory_earned}`;
-      document.getElementById("statRegionSub").textContent = `Region: ${data.region}`;
-
-      const logsBox = document.getElementById("logsBox");
-      logsBox.innerHTML = (data.logs || [])
-        .map((line) => `<div>${escapeHtml(line)}</div>`)
-        .join("");
-      logsBox.scrollTop = logsBox.scrollHeight;
-
-      const squadsEl = document.getElementById("squadsContainer");
-      const squads = data.squads || [];
-      squadsEl.innerHTML = squads.length
-        ? squads.map((s) => `
-            <div class="squad-card">
-              <strong>Squad #${s.squad_id} · ${s.status}</strong>
-              <div style="margin-top:6px;font-size:12px;color:#94a3b8;">
-                Members: ${s.active_members}/${s.total_members} · Glory: ${s.glory}
-              </div>
+    function renderSquadCards(teams) {
+      const targetIds = ["activeSquadsGrid", "detailedSquadsGrid"];
+      document.getElementById("squadSummaryText").textContent = `${teams.length} Squad(s) Active`;
+      const html = teams.length ? teams.map((t, idx) => {
+        const bots = t.bots_live || [];
+        const activeCount = bots.filter(b => !b.is_paused && b.status !== "OFFLINE").length;
+        const totalMembers = bots.length || (t.accounts ? t.accounts.length : 0);
+        const gloryGain = t.group_glory_gained ?? t.group_glory ?? 0;
+        const clanName = t.clan_name || `Guild ${t.clan_id || "N/A"}`;
+        return `
+          <div class="squad-card">
+            <div class="squad-head">
+              <span>Squad ${idx + 1} (${t.region || "IND"})</span>
+              <span style="color:var(--cyan);font-size:11px;">${activeCount}/${totalMembers} Bots</span>
             </div>
-          `).join("")
-        : `<div class="squad-card"><span style="color:#94a3b8;font-size:12px;">No active squads</span></div>`;
+            <div class="squad-meta">
+              ${clanName} · ID: ${t.clan_id || "-"}<br/>
+              Matches: ${t.matches_played || 0} · Live: ${t.active_matches || 0}
+            </div>
+            <div class="squad-glory">Glory Increased: +${gloryGain}</div>
+          </div>
+        `;
+      }).join("") : `<div style="color:var(--muted);font-size:12px;">अभी कोई एक्टिव स्क्वाड नहीं चल रहा है।</div>`;
+
+      targetIds.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.innerHTML = html;
+      });
     }
 
-    function escapeHtml(str) {
-      return String(str)
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;");
+    function renderBotsTable(teams, fallbackAccounts) {
+      const tbody = document.getElementById("botsTableBody");
+      const rows = [];
+      if (teams && teams.length) {
+        teams.forEach((t, idx) => {
+          (t.bots_live || []).forEach(b => {
+            rows.push({
+              uid: b.uid || b.auth_uid,
+              nick: b.nickname,
+              squad: `Squad ${idx + 1}`,
+              region: t.region || "IND",
+              level: b.level || 2,
+              matches: b.matches_played || 0,
+              glory: b.gained_glory ?? b.clan_glory ?? 0,
+              paused: !!b.is_paused,
+              status: b.status || "ONLINE",
+            });
+          });
+        });
+      } else if (fallbackAccounts && fallbackAccounts.length) {
+        fallbackAccounts.forEach(a => {
+          rows.push({
+            uid: a.uid,
+            nick: a.nickname,
+            squad: a.group_id || "Squad 1",
+            region: a.region || "IND",
+            level: a.level || 2,
+            matches: a.matches_played || a.matches || 0,
+            glory: a.gained_exp || 0,
+            paused: !!a.is_paused,
+            status: a.status || "ONLINE",
+          });
+        });
+      }
+
+      tbody.innerHTML = rows.length ? rows.map(r => `
+        <tr>
+          <td><strong>${r.nick || r.uid}</strong> <span style="color:var(--muted);">(${r.uid})</span></td>
+          <td>${r.squad}</td>
+          <td>${r.region}</td>
+          <td>Lv.${r.level}</td>
+          <td>${r.matches}</td>
+          <td style="color:#4ade80;font-weight:700;">+${r.glory}</td>
+          <td><span class="status-pill ${r.paused ? "paused" : ""}">${r.paused ? "STOPPED" : r.status}</span></td>
+        </tr>
+      `).join("") : `<tr><td colspan="7" style="color:var(--muted);">कोई बोट डेटा उपलब्ध नहीं है।</td></tr>`;
     }
 
-    document.querySelectorAll(".mode-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        document.querySelectorAll(".mode-btn").forEach((b) => b.classList.remove("active"));
-        btn.classList.add("active");
-        selectedBots = parseInt(btn.dataset.bots, 10) || 4;
-        document.getElementById("controlNote").textContent = btn.dataset.renewal
-          ? `Renewal mode selected (${selectedBots} bots)`
-          : `${selectedBots} bots selected`;
-      });
-    });
-
-    document.getElementById("startBtn").addEventListener("click", async () => {
-      const region = document.getElementById("regionSelect").value;
-      const target_id = document.getElementById("targetIdInput").value.trim();
-      const res = await fetch("/api/start", {
-        method: "POST",
-        headers: headers(),
-        body: JSON.stringify({ bot_count: selectedBots, region, target_id }),
-      });
-      const data = await res.json();
-      if (data.ok) {
-        document.getElementById("controlNote").textContent = `Started ${data.requested_bots} Bots (${data.region})`;
-        refreshStatus();
-      }
-    });
-
-    document.getElementById("stopBtn").addEventListener("click", async () => {
-      const res = await fetch("/api/stop", {
-        method: "POST",
-        headers: headers(),
-      });
-      const data = await res.json();
-      if (data.ok) {
-        document.getElementById("controlNote").textContent = "Stopped cleanly.";
-        refreshStatus();
-      }
-    });
-
-    document.getElementById("clearLogsBtn").addEventListener("click", async () => {
-      await fetch("/api/clear-logs", { method: "POST", headers: headers() });
-      refreshStatus();
-    });
-
-    document.getElementById("saveCredsBtn").addEventListener("click", async () => {
-      const new_username = document.getElementById("newUserInput").value.trim();
-      const new_password = document.getElementById("newPassInput").value.trim();
-      const credsNote = document.getElementById("credsNote");
-
-      const res = await fetch("/api/credentials", {
-        method: "POST",
-        headers: headers(),
-        body: JSON.stringify({ new_username, new_password }),
-      });
-      const data = await res.json();
-      if (res.ok && data.ok) {
-        credsNote.style.color = "#4ade80";
-        credsNote.textContent = "Username & password updated!";
-        document.getElementById("newPassInput").value = "";
-        document.getElementById("adminLabel").textContent = data.username;
-      } else {
-        credsNote.style.color = "#f87171";
-        credsNote.textContent = data.error || "Could not update credentials";
-      }
-    });
-
-    document.getElementById("logoutBtn").addEventListener("click", async () => {
-      await fetch("/api/logout", { method: "POST", headers: headers() });
-      localStorage.removeItem("bhx_token");
-      authToken = "";
-      showLogin();
-    });
-
-    document.getElementById("loginBtn").addEventListener("click", doLogin);
-    document.getElementById("loginPass").addEventListener("keydown", (e) => {
-      if (e.key === "Enter") doLogin();
-    });
-
-    if (authToken) {
-      refreshStatus();
-      showDashboard();
+    function renderLogs(logs) {
+      const box = document.getElementById("liveLogsBox");
+      if (!logs || !logs.length) return;
+      box.innerHTML = logs.slice(-80).map(l => {
+        const lvl = (l.level || "info").toLowerCase();
+        const cls = lvl === "error" ? "log-err" : (lvl === "warning" || lvl === "warn") ? "log-warn" : lvl === "success" ? "log-ok" : "log-info";
+        return `<div class="log-line"><span class="log-time">[${l.time || ""}]</span> <span class="${cls}">${l.message || ""}</span></div>`;
+      }).join("");
+      box.scrollTop = box.scrollHeight;
     }
+
+    async function refreshAll() {
+      try {
+        const [statsRes, teamsRes] = await Promise.all([
+          fetch("/api/stats"),
+          fetch("/api/teams"),
+        ]);
+        const stats = await statsRes.json();
+        const teamsData = await teamsRes.json();
+
+        document.getElementById("mBots").textContent = stats.total_online ?? 0;
+        document.getElementById("mGlory").textContent = stats.total_glory ?? 0;
+        document.getElementById("mMatches").textContent = stats.total_matches_started ?? stats.total_matches ?? 0;
+
+        const teams = teamsData.teams || [];
+        renderSquadCards(teams);
+        renderBotsTable(teams, stats.accounts || []);
+        renderLogs(stats.logs || []);
+      } catch (err) {
+        // ignore transient polling error
+      }
+    }
+
+    (async function init() {
+      try {
+        const meRes = await fetch("/api/auth/me");
+        const me = await meRes.json();
+        if (me.ok) {
+          showDashboard(me.username, !!me.is_admin);
+        } else {
+          showLogin();
+        }
+      } catch (err) {
+        showLogin();
+      }
+    })();
   </script>
 </body>
 </html>
