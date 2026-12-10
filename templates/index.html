@@ -1,0 +1,875 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BHX BR RANK GLORY — Control Panel</title>
+  <style>
+    :root {
+      --bg-dark: #07090f;
+      --bg-card: #12100d;
+      --bg-panel: #18140e;
+      --border-gold: rgba(245, 185, 66, 0.28);
+      --border-cyan: rgba(34, 211, 238, 0.35);
+      --gold: #f5b942;
+      --gold-bright: #ffd369;
+      --cyan: #22d3ee;
+      --emerald: #22c55e;
+      --rose: #ef4444;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    }
+
+    body {
+      background: radial-gradient(circle at top, #17130c 0%, var(--bg-dark) 65%);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* ---------- LOGIN VIEW (No Forgot Password) ---------- */
+    .login-wrap {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at 50% 20%, rgba(34, 211, 238, 0.12), transparent 55%),
+                  var(--bg-dark);
+    }
+
+    .login-card {
+      width: 100%;
+      max-width: 410px;
+      background: linear-gradient(180deg, #101624 0%, #0b0f19 100%);
+      border: 1px solid var(--border-cyan);
+      border-radius: 18px;
+      padding: 28px 24px;
+      box-shadow: 0 0 35px rgba(34, 211, 238, 0.14);
+    }
+
+    .brand-badge {
+      text-align: center;
+      margin-bottom: 20px;
+    }
+
+    .brand-logo {
+      display: inline-block;
+      padding: 10px 22px;
+      border-radius: 12px;
+      font-size: 24px;
+      font-weight: 900;
+      letter-spacing: 2px;
+      color: var(--gold-bright);
+      background: rgba(245, 185, 66, 0.08);
+      border: 1px solid var(--border-gold);
+      box-shadow: 0 0 20px rgba(245, 185, 66, 0.2);
+      margin-bottom: 10px;
+    }
+
+    .brand-title {
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--text);
+    }
+
+    .brand-sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .field {
+      margin-bottom: 15px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--cyan);
+      margin-bottom: 6px;
+    }
+
+    .field input,
+    .field select {
+      width: 100%;
+      padding: 11px 13px;
+      border-radius: 10px;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      background: #070b13;
+      color: var(--text);
+      font-size: 14px;
+      outline: none;
+    }
+
+    .field input:focus,
+    .field select:focus {
+      border-color: var(--gold);
+      box-shadow: 0 0 0 2px rgba(245, 185, 66, 0.15);
+    }
+
+    .btn-cyan {
+      width: 100%;
+      padding: 12px;
+      border: none;
+      border-radius: 10px;
+      background: linear-gradient(90deg, #06b6d4, #22d3ee);
+      color: #041018;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+      letter-spacing: 0.5px;
+    }
+
+    .err-msg {
+      margin-top: 12px;
+      font-size: 12px;
+      color: #f87171;
+      text-align: center;
+      min-height: 18px;
+    }
+
+    .login-footer {
+      margin-top: 18px;
+      padding-top: 12px;
+      border-top: 1px solid rgba(148, 163, 184, 0.15);
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    /* ---------- DASHBOARD LAYOUT ---------- */
+    .app-shell {
+      display: flex;
+      min-height: 100vh;
+    }
+
+    .sidebar {
+      width: 220px;
+      background: #0e0b08;
+      border-right: 1px solid var(--border-gold);
+      padding: 18px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .side-brand {
+      font-size: 15px;
+      font-weight: 900;
+      color: var(--gold-bright);
+      padding: 8px 10px 14px;
+      border-bottom: 1px solid var(--border-gold);
+      margin-bottom: 6px;
+    }
+
+    .nav-btn {
+      width: 100%;
+      text-align: left;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .nav-btn.active,
+    .nav-btn:hover {
+      color: var(--gold-bright);
+      background: rgba(245, 185, 66, 0.1);
+      border-color: var(--border-gold);
+    }
+
+    .main-area {
+      flex: 1;
+      padding: 18px;
+      max-width: 1400px;
+      margin: 0 auto;
+      width: 100%;
+    }
+
+    .top-header {
+      background: linear-gradient(90deg, #1a140b, #14100a);
+      border: 1px solid var(--border-gold);
+      border-radius: 14px;
+      padding: 14px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .top-metrics {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+    }
+
+    .metric-pill {
+      background: rgba(245, 185, 66, 0.08);
+      border: 1px solid var(--border-gold);
+      border-radius: 10px;
+      padding: 7px 12px;
+      font-size: 12px;
+    }
+
+    .metric-pill span {
+      color: var(--gold-bright);
+      font-weight: 800;
+      margin-left: 4px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+
+    @media (max-width: 900px) {
+      .app-shell { flex-direction: column; }
+      .sidebar { width: 100%; flex-direction: row; overflow-x: auto; }
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-gold);
+      border-radius: 14px;
+      padding: 16px;
+    }
+
+    .card-title {
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--gold-bright);
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .mode-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .mode-btn {
+      padding: 11px 10px;
+      border-radius: 10px;
+      border: 1px solid rgba(245, 185, 66, 0.25);
+      background: var(--bg-panel);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      text-align: center;
+    }
+
+    .mode-btn.active {
+      border-color: var(--cyan);
+      background: rgba(34, 211, 238, 0.14);
+      color: var(--cyan);
+      box-shadow: 0 0 14px rgba(34, 211, 238, 0.2);
+    }
+
+    .action-row {
+      display: grid;
+      grid-template-columns: 1.5fr 1fr;
+      gap: 10px;
+      margin-top: 8px;
+    }
+
+    .btn-start {
+      padding: 12px;
+      border: none;
+      border-radius: 10px;
+      background: linear-gradient(90deg, #f59e0b, #f5b942);
+      color: #140e04;
+      font-size: 13px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+
+    .btn-stop {
+      padding: 12px;
+      border: 1px solid rgba(239, 68, 68, 0.5);
+      border-radius: 10px;
+      background: rgba(239, 68, 68, 0.16);
+      color: #fca5a5;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .logs-box {
+      background: #090806;
+      border: 1px solid rgba(245, 185, 66, 0.2);
+      border-radius: 10px;
+      padding: 12px;
+      height: 265px;
+      overflow-y: auto;
+      font-family: Consolas, monospace;
+      font-size: 12px;
+      line-height: 1.55;
+    }
+
+    .log-line {
+      margin-bottom: 4px;
+      word-break: break-word;
+    }
+
+    .log-time { color: var(--muted); }
+    .log-ok { color: #4ade80; }
+    .log-warn { color: #fbbf24; }
+    .log-err { color: #f87171; }
+    .log-info { color: #67e8f9; }
+
+    .squads-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .squad-card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-gold);
+      border-radius: 12px;
+      padding: 12px;
+    }
+
+    .squad-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--gold-bright);
+      margin-bottom: 6px;
+    }
+
+    .squad-meta {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    .squad-glory {
+      font-size: 13px;
+      font-weight: 800;
+      color: #4ade80;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+
+    th, td {
+      padding: 9px 10px;
+      border-bottom: 1px solid rgba(245, 185, 66, 0.14);
+      text-align: left;
+    }
+
+    th {
+      color: var(--gold-bright);
+      font-weight: 800;
+    }
+
+    .status-pill {
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+      background: rgba(34, 197, 94, 0.15);
+      color: #4ade80;
+    }
+
+    .status-pill.paused {
+      background: rgba(239, 68, 68, 0.18);
+      color: #fca5a5;
+    }
+
+    .toast {
+      margin-top: 10px;
+      font-size: 12px;
+      color: #4ade80;
+      min-height: 18px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ================= LOGIN SCREEN (NO FORGOT PASSWORD) ================= -->
+  <section id="loginView" class="login-wrap">
+    <div class="login-card">
+      <div class="brand-badge">
+        <div class="brand-logo">BHX</div>
+        <div class="brand-title">BHX BR RANK GLORY</div>
+        <div class="brand-sub">Bhanu Control Panel · OB55 Automation</div>
+      </div>
+
+      <form id="loginForm">
+        <div class="field">
+          <label for="loginUser">Username</label>
+          <input id="loginUser" type="text" placeholder="Enter Username" required autocomplete="username" />
+        </div>
+        <div class="field">
+          <label for="loginPass">Password</label>
+          <input id="loginPass" type="password" placeholder="Enter Password" required autocomplete="current-password" />
+        </div>
+        <button type="submit" class="btn-cyan">LOGIN TO PANEL →</button>
+        <div id="loginError" class="err-msg"></div>
+      </form>
+
+      <div class="login-footer">
+        <span>BHX GG BOT</span>
+        <span>IND | BD</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= MAIN DASHBOARD ================= -->
+  <section id="dashboardView" class="app-shell hidden">
+    <aside class="sidebar">
+      <div class="side-brand">BHX GLORY PANEL</div>
+      <button class="nav-btn active" data-tab="tabControl" onclick="switchTab('tabControl', this)">⚡ Glory Controller</button>
+      <button class="nav-btn" data-tab="tabSquads" onclick="switchTab('tabSquads', this)">🛡️ Active Squads</button>
+      <button class="nav-btn" data-tab="tabSettings" onclick="switchTab('tabSettings', this)">⚙️ Settings</button>
+      <button class="nav-btn" onclick="logoutUser()">🚪 Logout</button>
+    </aside>
+
+    <main class="main-area">
+      <header class="top-header">
+        <div>
+          <div style="font-size: 16px; font-weight: 900; color: var(--gold-bright);">
+            BHX GUILD GLORY CONTROLLER
+          </div>
+          <div style="font-size: 12px; color: var(--muted);">
+            Owner: <strong id="ownerLabel" style="color: var(--cyan);">Bhanu</strong> · BR Ranked Glory
+          </div>
+        </div>
+        <div class="top-metrics">
+          <div class="metric-pill">Active Bots:<span id="mBots">0</span></div>
+          <div class="metric-pill">Live Glory:<span id="mGlory">0</span></div>
+          <div class="metric-pill">Matches:<span id="mMatches">0</span></div>
+          <div class="metric-pill">Region:<span id="mRegion">IND</span></div>
+        </div>
+      </header>
+
+      <!-- TAB 1: CONTROLLER & LIVE LOGS -->
+      <div id="tabControl">
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-title">
+              <span>START GLORY PUSH</span>
+              <span id="selectedModeTag" style="color: var(--cyan); font-size: 12px;">4 Bots (1 Squad)</span>
+            </div>
+
+            <div class="mode-grid">
+              <button type="button" class="mode-btn active" data-mode="4" onclick="selectMode(4, '4 Bots (1 Squad)', this)">
+                1. 4 Bots (1 Squad)
+              </button>
+              <button type="button" class="mode-btn" data-mode="8" onclick="selectMode(8, '8 Bots (2 Squads)', this)">
+                2. 8 Bots (2 Squads)
+              </button>
+              <button type="button" class="mode-btn" data-mode="12" onclick="selectMode(12, '12 Bots (3 Squads)', this)">
+                3. 12 Bots (3 Squads)
+              </button>
+              <button type="button" class="mode-btn" data-mode="renewal" onclick="selectMode('renewal', '4. Renewal', this)">
+                4. Renewal
+              </button>
+            </div>
+
+            <div class="field">
+              <label for="regionSelect">Server Region</label>
+              <select id="regionSelect" onchange="updateRegionBadge()">
+                <option value="IND">India (IND)</option>
+                <option value="BD">Bangladesh (BD)</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="guildUidInput">Guild ID / UID</label>
+              <input id="guildUidInput" type="text" placeholder="e.g. 3057298284 या Captain UID" />
+            </div>
+
+            <div class="action-row">
+              <button type="button" class="btn-start" onclick="startPush()">▶ START PUSH</button>
+              <button type="button" class="btn-stop" onclick="stopPush()">■ STOP</button>
+            </div>
+
+            <div id="controlToast" class="toast"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">
+              <span>LIVE MATCH LOGS</span>
+              <button type="button" onclick="clearLogs()" style="background:none;border:1px solid var(--border-gold);color:var(--gold-bright);padding:3px 9px;border-radius:6px;cursor:pointer;font-size:11px;">
+                Clear
+              </button>
+            </div>
+            <div id="liveLogsBox" class="logs-box"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>ACTIVE SQUADS & GLORY OVERVIEW</span>
+            <span id="squadSummaryText" style="font-size:12px;color:var(--muted);">0 Squads Active</span>
+          </div>
+          <div id="activeSquadsGrid" class="squads-grid"></div>
+        </div>
+      </div>
+
+      <!-- TAB 2: DETAILED SQUADS & BOTS -->
+      <div id="tabSquads" class="hidden">
+        <div class="card" style="margin-bottom:16px;">
+          <div class="card-title"><span>SQUAD BREAKDOWN (MEMBERS & GLORY)</span></div>
+          <div id="detailedSquadsGrid" class="squads-grid"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span>BOT ACCOUNTS STATUS</span></div>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Bot / UID</th>
+                  <th>Squad</th>
+                  <th>Region</th>
+                  <th>Level</th>
+                  <th>Matches</th>
+                  <th>Glory</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="botsTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: SETTINGS (CHANGE USERNAME & PASSWORD) -->
+      <div id="tabSettings" class="hidden">
+        <div class="card" style="max-width: 520px;">
+          <div class="card-title"><span>OWNER CREDENTIALS SETTINGS (USERNAME & PASSWORD)</span></div>
+          <form id="settingsForm">
+            <div class="field">
+              <label for="currentPassInput">Current Password</label>
+              <input id="currentPassInput" type="password" placeholder="Enter Current Password" required />
+            </div>
+            <div class="field">
+              <label for="newUserInput">New Username</label>
+              <input id="newUserInput" type="text" placeholder="New Username (e.g. BHX-BOT)" required />
+            </div>
+            <div class="field">
+              <label for="newPassInput">New Password</label>
+              <input id="newPassInput" type="password" placeholder="New Password (min 4 chars)" required />
+            </div>
+            <button type="submit" class="btn-start">💾 SAVE USERNAME & PASSWORD</button>
+            <div id="settingsToast" class="toast"></div>
+          </form>
+        </div>
+      </div>
+    </main>
+  </section>
+
+  <script>
+    let currentMode = 4;
+    let pollTimer = null;
+
+    function switchTab(tabId, btnEl) {
+      ["tabControl", "tabSquads", "tabSettings"].forEach(id => {
+        document.getElementById(id).classList.toggle("hidden", id !== tabId);
+      });
+      document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+      if (btnEl) btnEl.classList.add("active");
+    }
+
+    function selectMode(modeVal, labelText, el) {
+      currentMode = modeVal;
+      document.getElementById("selectedModeTag").textContent = labelText;
+      document.querySelectorAll(".mode-btn").forEach(b => b.classList.remove("active"));
+      if (el) el.classList.add("active");
+    }
+
+    function updateRegionBadge() {
+      document.getElementById("mRegion").textContent = document.getElementById("regionSelect").value;
+    }
+
+    function showLogin() {
+      document.getElementById("loginView").classList.remove("hidden");
+      document.getElementById("dashboardView").classList.add("hidden");
+      if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+    }
+
+    function showDashboard(username) {
+      document.getElementById("loginView").classList.add("hidden");
+      document.getElementById("dashboardView").classList.remove("hidden");
+      document.getElementById("newUserInput").value = username || "BHX-BOT";
+      refreshAll();
+      if (!pollTimer) pollTimer = setInterval(refreshAll, 2500);
+    }
+
+    document.getElementById("loginForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const errEl = document.getElementById("loginError");
+      errEl.textContent = "";
+      const username = document.getElementById("loginUser").value.trim();
+      const password = document.getElementById("loginPass").value;
+      try {
+        const res = await fetch("/api/auth/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ username, password })
+        });
+        const data = await res.json();
+        if (data.ok) {
+          showDashboard(data.username || username);
+        } else {
+          errEl.textContent = data.error || "Invalid username or password";
+        }
+      } catch (err) {
+        errEl.textContent = "Server connection error";
+      }
+    });
+
+    async function logoutUser() {
+      await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+      showLogin();
+    }
+
+    async function startPush() {
+      const toast = document.getElementById("controlToast");
+      const region = document.getElementById("regionSelect").value;
+      const guildUid = document.getElementById("guildUidInput").value.trim();
+      toast.style.color = "#67e8f9";
+      toast.textContent = "Sending push command...";
+      try {
+        const res = await fetch("/api/user/start_guild", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            mode: currentMode,
+            region: region,
+            clan_id: guildUid,
+            guild_id: guildUid
+          })
+        });
+        const data = await res.json();
+        if (data.ok) {
+          toast.style.color = "#4ade80";
+          toast.textContent = data.message || "BHX Glory Push started!";
+          refreshAll();
+        } else {
+          toast.style.color = "#f87171";
+          toast.textContent = data.error || "Could not start push";
+        }
+      } catch (err) {
+        toast.style.color = "#f87171";
+        toast.textContent = "Request failed";
+      }
+    }
+
+    async function stopPush() {
+      const toast = document.getElementById("controlToast");
+      try {
+        const res = await fetch("/api/account/pause_all", { method: "POST" });
+        const data = await res.json();
+        toast.style.color = "#fbbf24";
+        toast.textContent = data.all_paused ? "All bots paused / stopped." : "Bots resumed.";
+        refreshAll();
+      } catch (err) {
+        toast.style.color = "#f87171";
+        toast.textContent = "Stop request failed";
+      }
+    }
+
+    async function clearLogs() {
+      await fetch("/api/logs/clear", { method: "POST" }).catch(() => {});
+      document.getElementById("liveLogsBox").innerHTML = "";
+    }
+
+    document.getElementById("settingsForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const toast = document.getElementById("settingsToast");
+      const oldPassword = document.getElementById("currentPassInput").value;
+      const newUsername = document.getElementById("newUserInput").value.trim();
+      const newPassword = document.getElementById("newPassInput").value;
+      try {
+        const res = await fetch("/api/user/change_password", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            old_password: oldPassword,
+            new_username: newUsername,
+            new_password: newPassword
+          })
+        });
+        const data = await res.json();
+        if (data.ok) {
+          toast.style.color = "#4ade80";
+          toast.textContent = "Username & Password updated successfully!";
+          document.getElementById("currentPassInput").value = "";
+          document.getElementById("newPassInput").value = "";
+          if (data.username) document.getElementById("newUserInput").value = data.username;
+        } else {
+          toast.style.color = "#f87171";
+          toast.textContent = data.error || "Update failed";
+        }
+      } catch (err) {
+        toast.style.color = "#f87171";
+        toast.textContent = "Error updating credentials";
+      }
+    });
+
+    function renderSquadCards(teams) {
+      const targetIds = ["activeSquadsGrid", "detailedSquadsGrid"];
+      document.getElementById("squadSummaryText").textContent = `${teams.length} Squad(s) Active`;
+      const html = teams.length ? teams.map((t, idx) => {
+        const bots = t.bots_live || [];
+        const activeCount = bots.filter(b => !b.is_paused && b.status !== "OFFLINE").length;
+        const totalMembers = bots.length || (t.accounts ? t.accounts.length : 0);
+        const gloryGain = t.group_glory_gained ?? t.group_glory ?? 0;
+        const clanName = t.clan_name || `Guild ${t.clan_id || "N/A"}`;
+        return `
+          <div class="squad-card">
+            <div class="squad-head">
+              <span>Squad ${idx + 1} (${t.region || "IND"})</span>
+              <span style="color:var(--cyan);font-size:11px;">${activeCount}/${totalMembers} Bots</span>
+            </div>
+            <div class="squad-meta">
+              ${clanName} · ID: ${t.clan_id || "-"}<br/>
+              Matches: ${t.matches_played || 0} · Live: ${t.active_matches || 0}
+            </div>
+            <div class="squad-glory">Glory Increased: +${gloryGain}</div>
+          </div>
+        `;
+      }).join("") : `<div style="color:var(--muted);font-size:12px;">अभी कोई एक्टिव स्क्वाड नहीं चल रहा है।</div>`;
+
+      targetIds.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.innerHTML = html;
+      });
+    }
+
+    function renderBotsTable(teams, fallbackAccounts) {
+      const tbody = document.getElementById("botsTableBody");
+      const rows = [];
+      if (teams && teams.length) {
+        teams.forEach((t, idx) => {
+          (t.bots_live || []).forEach(b => {
+            rows.push({
+              uid: b.uid || b.auth_uid,
+              nick: b.nickname,
+              squad: `Squad ${idx + 1}`,
+              region: t.region || "IND",
+              level: b.level || 2,
+              matches: b.matches_played || 0,
+              glory: b.gained_glory ?? b.clan_glory ?? 0,
+              paused: !!b.is_paused,
+              status: b.status || "ONLINE"
+            });
+          });
+        });
+      } else if (fallbackAccounts && fallbackAccounts.length) {
+        fallbackAccounts.forEach(a => {
+          rows.push({
+            uid: a.uid,
+            nick: a.nickname,
+            squad: a.group_id || "Squad 1",
+            region: a.region || "IND",
+            level: a.level || 2,
+            matches: a.matches_played || a.matches || 0,
+            glory: a.gained_exp || 0,
+            paused: !!a.is_paused,
+            status: a.status || "ONLINE"
+          });
+        });
+      }
+
+      tbody.innerHTML = rows.length ? rows.map(r => `
+        <tr>
+          <td><strong>${r.nick || r.uid}</strong> <span style="color:var(--muted);">(${r.uid})</span></td>
+          <td>${r.squad}</td>
+          <td>${r.region}</td>
+          <td>Lv.${r.level}</td>
+          <td>${r.matches}</td>
+          <td style="color:#4ade80;font-weight:700;">+${r.glory}</td>
+          <td><span class="status-pill ${r.paused ? "paused" : ""}">${r.paused ? "STOPPED" : r.status}</span></td>
+        </tr>
+      `).join("") : `<tr><td colspan="7" style="color:var(--muted);">कोई बोट डेटा उपलब्ध नहीं है।</td></tr>`;
+    }
+
+    function renderLogs(logs) {
+      const box = document.getElementById("liveLogsBox");
+      if (!logs || !logs.length) return;
+      box.innerHTML = logs.slice(-80).map(l => {
+        const lvl = (l.level || "info").toLowerCase();
+        const cls = lvl === "error" ? "log-err" : (lvl === "warning" || lvl === "warn") ? "log-warn" : lvl === "success" ? "log-ok" : "log-info";
+        return `<div class="log-line"><span class="log-time">[${l.time || ""}]</span> <span class="${cls}">${l.message || ""}</span></div>`;
+      }).join("");
+      box.scrollTop = box.scrollHeight;
+    }
+
+    async function refreshAll() {
+      try {
+        const [statsRes, teamsRes] = await Promise.all([
+          fetch("/api/stats"),
+          fetch("/api/teams")
+        ]);
+        const stats = await statsRes.json();
+        const teamsData = await teamsRes.json();
+
+        document.getElementById("mBots").textContent = stats.total_online ?? 0;
+        document.getElementById("mGlory").textContent = stats.total_glory ?? 0;
+        document.getElementById("mMatches").textContent = stats.total_matches_started ?? stats.total_matches ?? 0;
+
+        const teams = teamsData.teams || [];
+        renderSquadCards(teams);
+        renderBotsTable(teams, stats.accounts || []);
+        renderLogs(stats.logs || []);
+      } catch (err) {
+        // ignore transient polling error
+      }
+    }
+
+    (async function init() {
+      try {
+        const meRes = await fetch("/api/auth/me");
+        const me = await meRes.json();
+        if (me.ok) {
+          showDashboard(me.username);
+        } else {
+          showLogin();
+        }
+      } catch (err) {
+        showLogin();
+      }
+    })();
+  </script>
+</body>
+</html>
