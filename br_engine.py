@@ -4552,3 +4552,90 @@ if __name__ == "__main__":
         asyncio.run(main())
     except KeyboardInterrupt:
         print_warning("stopped")
+# -*- coding: utf-8 -*-
+import br_engine as _base_engine
+from br_engine import *  # noqa: F401,F403
+
+import asyncio
+import random
+
+_orig_functional_br = getattr(_base_engine, "functional_battle_royale", None)
+_orig_refresh_profile = getattr(_base_engine, "refresh_account_profile", None)
+_orig_cache_invalidate = getattr(_base_engine, "cache_invalidate", None)
+
+
+def _is_reset_104(err: Exception) -> bool:
+    s = str(err or "").lower()
+    eno = getattr(err, "errno", None)
+    return (eno == 104) or ("104" in s) or ("connection reset by peer" in s) or ("broken pipe" in s)
+
+
+async def functional_battle_royale(addrs, starter_packet, account_region, client_version,
+                                   key, iv, account_id="", account_data=None,
+                                   account_level=2, max_reconnects=10, group_id=None):
+    if not callable(_orig_functional_br):
+        return
+
+    uid_s = str(account_id or "")
+    cur_addrs = str(addrs or "202.81.106.94:39699")
+    cur_starter = starter_packet
+    cur_key = key
+    cur_iv = iv
+    cur_data = dict(account_data) if isinstance(account_data, dict) else account_data
+    reset_104_streak = 0
+
+    while True:
+        try:
+            return await _orig_functional_br(
+                cur_addrs,
+                cur_starter,
+                account_region,
+                client_version,
+                cur_key,
+                cur_iv,
+                account_id=account_id,
+                account_data=cur_data,
+                account_level=account_level,
+                max_reconnects=max_reconnects,
+                group_id=group_id,
+            )
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:
+            if _is_reset_104(e):
+                reset_104_streak += 1
+                wait_s = min(35.0, 5.0 * reset_104_streak + random.uniform(1.0, 3.0))
+                try:
+                    bs = getattr(_base_engine, "bot_state", None)
+                    if bs is not None:
+                        bs.update_status(uid_s, "CONNECTING", 0)
+                        bs.log(f"[104-FIX] {uid_s} reset by peer (#{reset_104_streak}) -> cooling {wait_s:.1f}s", "warning")
+                except Exception:
+                    pass
+
+                # Refresh profile/session if available before next attempt
+                try:
+                    if isinstance(cur_data, dict) and callable(_orig_refresh_profile):
+                        await _orig_refresh_profile(cur_data)
+                        if cur_data.get("functional_addrs") and ":" in str(cur_data["functional_addrs"]):
+                            cur_addrs = str(cur_data["functional_addrs"])
+                        if cur_data.get("aes_ak"):
+                            cur_key = cur_data["aes_ak"]
+                        if cur_data.get("iv_i"):
+                            cur_iv = cur_data["iv_i"]
+                        if (
+                            reset_104_streak >= 3
+                            and isinstance(cur_data, dict)
+                            and cur_data.get("auth_uid")
+                            and callable(_orig_cache_invalidate)
+                        ):
+                            _orig_cache_invalidate(str(cur_data["auth_uid"]))
+                            reset_104_streak = 0
+                except Exception:
+                    pass
+
+                await asyncio.sleep(wait_s)
+                continue
+
+            reset_104_streak = 0
+            raise
