@@ -89,7 +89,7 @@
     }
 
     .field {
-      margin-bottom: 15px;
+      margin-bottom: 14px;
     }
 
     .field label {
@@ -437,6 +437,10 @@
           <label for="loginPass">Password</label>
           <input id="loginPass" type="password" placeholder="Enter Password" required autocomplete="current-password" />
         </div>
+        <div class="field">
+          <label for="loginAdminKey">Admin Key (Optional)</label>
+          <input id="loginAdminKey" type="password" placeholder="Enter Admin Key" autocomplete="off" />
+        </div>
         <button type="submit" class="btn-cyan">LOGIN TO PANEL →</button>
         <div id="loginError" class="err-msg"></div>
       </form>
@@ -647,7 +651,7 @@
         document.getElementById("newUserInput").value = username || "BHX-BOT";
       }
       refreshAll();
-      if (!pollTimer) pollTimer = setInterval(refreshAll, 2500);
+      if (!pollTimer) pollTimer = setInterval(refreshAll, 1500);
     }
 
     document.getElementById("loginForm").addEventListener("submit", async (e) => {
@@ -656,11 +660,12 @@
       errEl.textContent = "";
       const username = document.getElementById("loginUser").value.trim();
       const password = document.getElementById("loginPass").value;
+      const admin_key = document.getElementById("loginAdminKey").value.trim();
       try {
         const res = await fetch("/api/auth/login", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ username, password }),
+          body: JSON.stringify({ username, password, admin_key }),
         });
         const data = await res.json();
         if (data.ok) {
@@ -774,7 +779,7 @@
         const bots = t.bots_live || [];
         const activeCount = bots.filter(b => !b.is_paused && b.status !== "OFFLINE").length;
         const totalMembers = bots.length || (t.accounts ? t.accounts.length : 0);
-        const gloryGain = t.group_glory_gained ?? t.group_glory ?? 0;
+        const gloryGain = t.group_glory_gained ?? 0;
         const clanName = t.clan_name || `Guild ${t.clan_id || "N/A"}`;
         return `
           <div class="squad-card">
@@ -810,7 +815,7 @@
               region: t.region || "IND",
               level: b.level || 2,
               matches: b.matches_played || 0,
-              glory: b.gained_glory ?? b.clan_glory ?? 0,
+              glory: b.gained_glory ?? 0,
               paused: !!b.is_paused,
               status: b.status || "ONLINE",
             });
