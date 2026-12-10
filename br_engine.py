@@ -4639,3 +4639,116 @@ async def functional_battle_royale(addrs, starter_packet, account_region, client
 
             reset_104_streak = 0
             raise
+# -*- coding: utf-8 -*-
+import asyncio
+import random
+import time
+
+_base_mod = globals().get("_base_engine") or __import__(__name__)
+_orig_functional_br = getattr(_base_mod, "functional_battle_royale", None)
+_orig_account_loop_guest = getattr(_base_mod, "account_loop_guest", None)
+_orig_process_uid_pass = getattr(_base_mod, "process_account_uid_pass", None)
+_orig_cache_invalidate = getattr(_base_mod, "cache_invalidate", None)
+
+_banned_uids: set = set()
+
+
+def _is_connection_drop(msg: str) -> bool:
+    s = str(msg or "").lower()
+    return (
+        "104" in s
+        or "connection reset by peer" in s
+        or "broken pipe" in s
+        or "closed" in s
+        or "reset" in s
+    )
+
+
+async def account_loop_guest(uid, password, region_override=None, clan_override=None, group_id=None):
+    uid_s = str(uid or "").strip()
+    if not uid_s:
+        return
+    if uid_s in _banned_uids:
+        try:
+            bs = getattr(_base_mod, "bot_state", None)
+            if bs is not None:
+                bs.update_status(uid_s, "OFFLINE", 0)
+                bs.log(f"[SKIP-BANNED] UID {uid_s} already marked banned; not retrying.", "warning")
+        except Exception:
+            pass
+        return
+
+    fail_streak = 0
+    while True:
+        try:
+            bs = getattr(_base_mod, "bot_state", None)
+            if bs is not None and bs.is_paused(uid_s):
+                bs.update_status(uid_s, "PAUSED", 0)
+                await asyncio.sleep(2.0)
+                continue
+
+            if callable(_orig_process_uid_pass):
+                ad = await _orig_process_uid_pass(uid_s, password, region_hint=region_override)
+                if ad == "BANNED":
+                    _banned_uids.add(uid_s)
+                    if bs is not None:
+                        bs.update_status(uid_s, "OFFLINE", 0)
+                        bs.log(f"[BANNED] UID {uid_s} banned; stopped retry loop.", "error")
+                    return
+                if not ad:
+                    fail_streak += 1
+                    wait_s = min(40.0, 6.0 * fail_streak + random.uniform(1.0, 3.0))
+                    if bs is not None:
+                        bs.update_status(uid_s, "CONNECTING", 0)
+                        bs.log(f"[LOGIN-RETRY] UID {uid_s} waiting {wait_s:.1f}s (#{fail_streak})", "warning")
+                    await asyncio.sleep(wait_s)
+                    continue
+
+            fail_streak = 0
+            if callable(_orig_account_loop_guest):
+                await _orig_account_loop_guest(
+                    uid_s,
+                    password,
+                    region_override=region_override,
+                    clan_override=clan_override,
+                    group_id=group_id,
+                )
+            else:
+                await asyncio.sleep(5.0)
+        except asyncio.CancelledError:
+            try:
+                bs = getattr(_base_mod, "bot_state", None)
+                if bs is not None:
+                    bs.update_status(uid_s, "OFFLINE", 0)
+            except Exception:
+                pass
+            raise
+        except Exception as e:
+            err_s = str(e)
+            if "banned" in err_s.lower():
+                _banned_uids.add(uid_s)
+                try:
+                    bs = getattr(_base_mod, "bot_state", None)
+                    if bs is not None:
+                        bs.update_status(uid_s, "OFFLINE", 0)
+                except Exception:
+                    pass
+                return
+            fail_streak += 1
+            if _is_connection_drop(err_s):
+                wait_s = min(30.0, 5.0 * fail_streak + random.uniform(1.5, 4.0))
+                if callable(_orig_cache_invalidate) and fail_streak >= 3:
+                    try:
+                        _orig_cache_invalidate(uid_s)
+                    except Exception:
+                        pass
+            else:
+                wait_s = min(25.0, 4.0 * fail_streak + random.uniform(1.0, 2.5))
+            try:
+                bs = getattr(_base_mod, "bot_state", None)
+                if bs is not None:
+                    bs.update_status(uid_s, "CONNECTING", 0)
+                    bs.log(f"[STABILIZE] {uid_s} -> cooldown {wait_s:.1f}s ({err_s[:60]})", "warning")
+            except Exception:
+                pass
+            await asyncio.sleep(wait_s)
