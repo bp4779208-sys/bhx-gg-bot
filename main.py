@@ -8,8 +8,8 @@ import secrets
 import sys
 import time
 import warnings
-from datetime import datetime
-from typing import Any, Dict, List, Optional, Tuple
+from datetime import datetime, timezone, timedelta
+from typing import Any, Dict, List, Optional
 
 if sys.platform == "win32":
     try:
@@ -28,16 +28,6 @@ except Exception:
 
 import aiohttp
 import aiohttp.web
-from Crypto.Cipher import AES
-from Crypto.Util.Padding import pad
-import httpx
-
-try:
-    import infoClan_pb2
-    _INFO_CLAN_PB_OK = True
-except Exception:
-    infoClan_pb2 = None
-    _INFO_CLAN_PB_OK = False
 
 try:
     from guest_generator import AccountGenerator
@@ -54,7 +44,6 @@ RELEASE_VERSION = "OB55"
 ACCOUNTS_FILE = os.path.join(CURRENT_DIR, "accounts.json")
 TOKEN_CACHE_FILE = os.path.join(CURRENT_DIR, "token_cache.json")
 GLORY_FILE = os.path.join(CURRENT_DIR, "glory.json")
-CLAN_HISTORY_FILE = os.path.join(CURRENT_DIR, "clan_history.json")
 USERS_FILE = os.path.join(CURRENT_DIR, "users.json")
 TEAMS_DIR = os.path.join(CURRENT_DIR, "teams")
 TEMPLATES_DIR = os.path.join(CURRENT_DIR, "templates")
@@ -64,20 +53,17 @@ os.makedirs(TEAMS_DIR, exist_ok=True)
 os.makedirs(TEMPLATES_DIR, exist_ok=True)
 os.makedirs(ASSETS_DIR, exist_ok=True)
 
-TOKEN_CACHE_TTL = 3600
 DEFAULT_OWNER_USERNAME = os.environ.get("BHX_OWNER_USER", "BHX-BOT")
 DEFAULT_OWNER_PASSWORD = os.environ.get("BHX_OWNER_PASS", "Bhanu77")
 ADMIN_SECRET_KEY = os.environ.get("BHX_ADMIN_KEY", "vansh")
 
-AES_KEY = bytes([89, 103, 38, 116, 99, 37, 68, 69, 117, 104, 54, 37, 90, 99, 94, 56])
-AES_IV = bytes([54, 111, 121, 90, 68, 114, 50, 50, 69, 51, 121, 99, 104, 106, 77, 37])
-
+_IST = timezone(timedelta(hours=5, minutes=30))
 _sessions: Dict[str, dict] = {}
 _team_states: Dict[str, dict] = {}
 
 
 def _now_hms() -> str:
-    return datetime.now().strftime("%H:%M:%S")
+    return datetime.now(_IST).strftime("%H:%M:%S")
 
 
 def print_colored(text: str, color: str = "\033[97m"):
@@ -146,7 +132,7 @@ class BotState:
             acc["status"] = "CONNECTING"
             acc["clan_id"] = str(clan_id or "")
             acc["region"] = str(region or "IND").upper()
-        self.log(f"New push started ({bot_count} bots · {region} · Guild: {clan_id or 'None'})", "success")
+        self.log(f"Push started ({bot_count} bots · {region} · Guild: {clan_id or 'None'})", "success")
 
     def log(self, msg: str, level: str = "info"):
         try:
@@ -191,7 +177,7 @@ class BotState:
             if auth_s in self.paused:
                 self.paused.add(uid)
         prev_status = existing.get("status")
-        cur_status = prev_status if prev_status in ("PAUSED", "IN_MATCH", "SEARCHING", "IN_TEAM") else "ONLINE"
+        cur_status = prev_status if prev_status in ("PAUSED", "IN_MATCH", "SEARCHING", "IN_TEAM", "ONLINE") else "CONNECTING"
         self.accounts[uid] = {
             "uid": uid,
             "account_id": uid,
@@ -203,7 +189,7 @@ class BotState:
             "token": token or existing.get("token"),
             "auth_uid": auth_s or existing.get("auth_uid"),
             "group_id": group_id or existing.get("group_id"),
-            "clan_id": clan_id or existing.get("clan_id"),
+            "clan_id": clan_id if clan_id is not None else existing.get("clan_id", ""),
             "status": cur_status,
             "current_exp": exp,
             "initial_exp": existing.get("initial_exp", exp),
@@ -280,7 +266,7 @@ class BotState:
             self.update_status(key, "PAUSED")
         else:
             self.paused.difference_update(targets)
-            self.update_status(key, "ONLINE")
+            self.update_status(key, "CONNECTING")
         return state
 
     def register_writer(self, uid, w):
@@ -331,10 +317,7 @@ async def _start_guest_loop_safe(uid: str, pwd: str, region_override: str, clan_
             group_id=group_id,
         )
         return
-    while not bot_state.is_paused(uid):
-        bot_state.update_status(uid, "ONLINE", 0)
-        await asyncio.sleep(5.0)
-    bot_state.update_status(uid, "PAUSED", 0)
+    bot_state.update_status(uid, "OFFLINE", 0)
 
 
 def _hash_password(pw: str) -> str:
@@ -405,10 +388,10 @@ def _current_user(request):
 
 
 def save_team_file(clan_id: str, region: str, accounts: list, group_id: Optional[str] = None) -> str:
-    gid = group_id or str(clan_id)
+    gid = group_id or (str(clan_id) if str(clan_id).isdigit() else "main_squad")
     path = os.path.join(TEAMS_DIR, f"group_{gid}.json")
     data = {
-        "clan_id": str(clan_id),
+        "clan_id": str(clan_id or ""),
         "region": str(region).upper(),
         "group_id": str(gid),
         "created_at": time.time(),
@@ -423,13 +406,13 @@ def load_all_team_files() -> list:
     teams = []
     if not os.path.exists(TEAMS_DIR):
         return teams
-    for f in os.listdir(TEAMS_DIR):
+    for f in sorted(os.listdir(TEAMS_DIR)):
         if f.startswith("group_") and f.endswith(".json"):
             try:
                 with open(os.path.join(TEAMS_DIR, f), "r", encoding="utf-8") as fp:
                     d = json.load(fp)
                     accs = d.get("accounts", [])
-                    if accs:
+                    if isinstance(accs, list) and accs:
                         d["uids"] = [str(a.get("uid")) for a in accs if a.get("uid")]
                         d["account_ids"] = [str(a.get("account_id")) for a in accs if a.get("account_id")]
                         d["count"] = len(accs)
@@ -439,8 +422,89 @@ def load_all_team_files() -> list:
     return teams
 
 
-async def create_four_accounts(region: str, clan_id: str, count: int = 4, password_prefix: str = "BHX",
-                               owner_username: Optional[str] = None, group_id: Optional[str] = None):
+def _collect_existing_accounts() -> List[Dict[str, str]]:
+    seen_uids = set()
+    collected: List[Dict[str, str]] = []
+    for team in load_all_team_files():
+        for a in team.get("accounts", []):
+            uid = str(a.get("uid", "")).strip()
+            pwd = str(a.get("password", "")).strip()
+            if uid and pwd and uid not in seen_uids:
+                seen_uids.add(uid)
+                collected.append({
+                    "uid": uid,
+                    "password": pwd,
+                    "nickname": str(a.get("nickname") or f"BHX_{uid[-4:]}"),
+                    "account_id": str(a.get("account_id") or uid),
+                })
+    if os.path.exists(ACCOUNTS_FILE):
+        try:
+            with open(ACCOUNTS_FILE, "r", encoding="utf-8") as f:
+                raw = json.load(f)
+            if isinstance(raw, list):
+                for a in raw:
+                    if isinstance(a, dict):
+                        uid = str(a.get("uid", "")).strip()
+                        pwd = str(a.get("password", "")).strip()
+                        if uid and pwd and uid not in seen_uids:
+                            seen_uids.add(uid)
+                            collected.append({
+                                "uid": uid,
+                                "password": pwd,
+                                "nickname": str(a.get("nickname") or a.get("name") or f"BHX_{uid[-4:]}"),
+                                "account_id": str(a.get("account_id") or uid),
+                            })
+        except Exception:
+            pass
+    return collected
+
+
+async def _launch_bot_workers(accounts: List[Dict[str, str]], region: str, clan_id: str, group_id: str) -> None:
+    if _engine_mod is not None:
+        try:
+            if clan_id and clan_id.isdigit():
+                setattr(_engine_mod, "CLAN_ID", str(clan_id))
+                setattr(_engine_mod, "AUTO_JOIN_CLAN", True)
+            setattr(_engine_mod, "TEAM_BOTS", max(1, len(accounts)))
+            setattr(_engine_mod, "TEAM_SIZE", max(1, len(accounts)))
+        except Exception:
+            pass
+
+    for i, a in enumerate(accounts):
+        uid_s = str(a["uid"]).strip()
+        pwd_s = str(a["password"]).strip()
+        if not uid_s or not pwd_s:
+            continue
+        old_task = bot_state.account_workers.get(uid_s)
+        if old_task and not old_task.done():
+            old_task.cancel()
+        bot_state.toggle_pause(uid_s, False)
+        acc_id_s = str(a.get("account_id") or uid_s)
+        bot_state.register_account(
+            uid=acc_id_s,
+            nickname=str(a.get("nickname") or f"BHX_{uid_s[-4:]}"),
+            region=region,
+            level=2,
+            exp=48,
+            likes=0,
+            auth_uid=uid_s,
+            group_id=group_id,
+            clan_id=str(clan_id or ""),
+        )
+        bot_state.update_status(acc_id_s, "CONNECTING", 0)
+        task = asyncio.create_task(_start_guest_loop_safe(
+            uid_s,
+            pwd_s,
+            region,
+            clan_id if (clan_id and clan_id.isdigit()) else None,
+            group_id,
+        ))
+        bot_state.account_workers[uid_s] = task
+        bot_state.log(f"Bot {i+1}/{len(accounts)} started (UID: {uid_s})", "info")
+        await asyncio.sleep(0.25)
+
+
+async def run_push_accounts(region: str, clan_id: str, count: int = 4, group_id: Optional[str] = None):
     bot_state.creating = True
     bot_state.create_progress = []
     bot_state.create_meta = {
@@ -449,9 +513,9 @@ async def create_four_accounts(region: str, clan_id: str, count: int = 4, passwo
         "done": 0,
         "total": count,
         "region": region,
-        "clan_id": str(clan_id),
+        "clan_id": str(clan_id or ""),
         "started_at": time.time(),
-        "stage_text": f"Connecting to {region} guest service...",
+        "stage_text": "Checking saved bots...",
     }
 
     def _prog(s: str):
@@ -467,94 +531,56 @@ async def create_four_accounts(region: str, clan_id: str, count: int = 4, passwo
         bot_state.log(s, "info")
 
     try:
+        existing = _collect_existing_accounts()
+        if len(existing) >= count:
+            selected = existing[:count]
+            gid = save_team_file(clan_id, region, selected, group_id=group_id)
+            _prog(f"Reusing {len(selected)} saved bots (no extra bots created)")
+            await _launch_bot_workers(selected, region, str(clan_id or ""), gid)
+            return selected
+
         if AccountGenerator is None:
             _prog("AccountGenerator unavailable.")
             return []
 
-        _prog(f"Generating {count} BHX accounts on {region}...")
+        needed = max(0, count - len(existing))
+        _prog(f"Generating {needed} new BHX bots on {region}...")
         loop = asyncio.get_running_loop()
-        accounts = await loop.run_in_executor(
+        created = await loop.run_in_executor(
             None,
             lambda: AccountGenerator.generate_batch(
-                count=count,
+                count=needed,
                 region=region,
                 prefix="BHX",
                 active_mode=True,
                 callback=_prog,
             ),
         )
+        combined = list(existing)
+        seen = {str(x["uid"]) for x in combined}
+        for c in (created or []):
+            uid_c = str(c.get("uid", "")).strip()
+            pwd_c = str(c.get("password", "")).strip()
+            if uid_c and pwd_c and uid_c not in seen:
+                seen.add(uid_c)
+                combined.append({
+                    "uid": uid_c,
+                    "password": pwd_c,
+                    "nickname": str(c.get("name") or c.get("nickname") or f"BHX_{uid_c[-4:]}"),
+                    "account_id": str(c.get("account_id") or uid_c),
+                })
 
-        if not accounts:
-            _prog("Account generation failed. Please try again.")
-            bot_state.create_meta["active"] = False
+        if not combined:
+            _prog("No accounts available right now.")
             return []
 
-        bot_state.create_meta["done"] = len(accounts)
-        bot_state.create_meta["step"] = 3
-
-        team_accounts = [
-            {
-                "uid": str(a["uid"]),
-                "password": str(a["password"]),
-                "account_id": str(a.get("account_id", "")),
-                "nickname": str(a.get("name", "")),
-                "jwt_token": str(a.get("jwt_token") or a.get("token") or ""),
-                "server_url": str(a.get("server_url") or ""),
-                "functional_addrs": str(a.get("functional_addrs") or ""),
-                "informational_addrs": str(a.get("informational_addrs") or ""),
-                "server_time": int(a.get("server_time") or time.time()),
-                "aes_ak": a.get("aes_ak", ""),
-                "iv_i": a.get("iv_i", ""),
-            }
-            for a in accounts
-        ]
-        gid = save_team_file(clan_id, region, team_accounts, group_id=group_id)
-        _prog(f"Saved Group {gid} ({len(accounts)} bots)")
-
-        for a in accounts:
-            uid_s = str(a["uid"])
-            tok_val = a.get("jwt_token") or a.get("token")
-            if tok_val and _engine_mod and callable(getattr(_engine_mod, "cache_set", None)):
-                try:
-                    _engine_mod.cache_set(uid_s, dict(a, token=tok_val, region=region))
-                except Exception:
-                    pass
-            if str(clan_id or "").isdigit() and tok_val and _engine_mod and callable(getattr(_engine_mod, "join_clan", None)):
-                try:
-                    await _engine_mod.join_clan(tok_val, str(clan_id))
-                except Exception:
-                    pass
-
-        for i, a in enumerate(accounts):
-            uid_s = str(a["uid"])
-            acc_id_s = str(a.get("account_id") or uid_s)
-            bot_state.register_account(
-                uid=acc_id_s,
-                nickname=str(a.get("name") or a.get("nickname") or f"BHX_{uid_s[-4:]}"),
-                region=region,
-                level=int(a.get("level", 2) or 2),
-                exp=int(a.get("exp", 48) or 48),
-                likes=0,
-                token=a.get("jwt_token") or a.get("token"),
-                auth_uid=uid_s,
-                group_id=gid,
-                clan_id=str(clan_id),
-            )
-            bot_state.update_status(acc_id_s, "ONLINE", 0)
-            task = asyncio.create_task(_start_guest_loop_safe(
-                uid_s,
-                a["password"],
-                region,
-                clan_id or None,
-                gid,
-            ))
-            bot_state.account_workers[uid_s] = task
-            _prog(f"Bot worker {i+1}/{len(accounts)} active (UID: {a['uid']})")
-            await asyncio.sleep(0.2)
-
-        return accounts
+        final_pool = combined[:count]
+        gid = save_team_file(clan_id, region, final_pool, group_id=group_id)
+        _prog(f"Saved Group {gid} ({len(final_pool)} bots)")
+        await _launch_bot_workers(final_pool, region, str(clan_id or ""), gid)
+        return final_pool
     except Exception as e:
-        _prog(f"Error during squad creation: {e}")
+        _prog(f"Push error: {e}")
         return []
     finally:
         bot_state.creating = False
@@ -575,10 +601,10 @@ async def api_ping(request):
 
 async def api_stats(request):
     accs = list(bot_state.accounts.values())
-    online = sum(
+    actually_online = sum(
         1 for a in accs
         if not a.get("is_paused")
-        and any(k in str(a.get("status", "")).upper() for k in ("ONLINE", "IN_MATCH", "SEARCHING", "IN_TEAM", "JOINING", "CONNECTING"))
+        and str(a.get("status", "")).upper() in ("ONLINE", "IN_MATCH", "SEARCHING", "IN_TEAM")
     )
     active_matches = sum(int(a.get("active_matches", 0) or 0) for a in accs) if bot_state.push_active else 0
     uptime = max(1, int(time.time() - bot_state.start_time))
@@ -589,7 +615,7 @@ async def api_stats(request):
         "accounts": accs,
         "logs": bot_state.logs[-150:],
         "total_accounts": len(accs),
-        "total_online": online if bot_state.push_active else 0,
+        "total_online": actually_online if bot_state.push_active else 0,
         "total_matches": bot_state.total_matches if bot_state.push_active else 0,
         "total_matches_started": bot_state.matches_started if bot_state.push_active else 0,
         "total_active_matches": active_matches,
@@ -642,6 +668,9 @@ async def api_account_pause_all(request):
             bot_state.toggle_pause(u, new_state)
         if new_state:
             bot_state.push_active = False
+            for t in list(bot_state.account_workers.values()):
+                if t and not t.done():
+                    t.cancel()
         return aiohttp.web.json_response({"status": "ok", "all_paused": new_state})
     except Exception as e:
         return aiohttp.web.json_response({"status": "error", "error": str(e)})
@@ -713,17 +742,17 @@ async def api_start_guild(request):
     guild_id = str(body.get("clan_id") or body.get("guild_id", "")).strip()
 
     if bot_state.creating:
-        return aiohttp.web.json_response({"ok": False, "error": "Push / Squad creation already in progress"})
+        return aiohttp.web.json_response({"ok": False, "error": "Push already in progress"})
 
     try:
-        count = int(mode)
+        count = int(mode) if str(mode).lower() != "renewal" else 4
     except Exception:
         count = 4
     if count not in (4, 8, 12):
         count = 4
 
     bot_state.reset_for_new_push(region, guild_id, count)
-    asyncio.create_task(create_four_accounts(region, guild_id, count, "BHX", owner_username=s["username"]))
+    asyncio.create_task(run_push_accounts(region, guild_id, count))
     return aiohttp.web.json_response({"ok": True, "message": f"Started {count} Bots ({region})"})
 
 
@@ -788,7 +817,7 @@ async def api_teams(request):
                 "uid": str(live.get("uid") or gid),
                 "auth_uid": auid,
                 "nickname": live.get("nickname") or a.get("nickname") or f"BHX_{auid[-4:]}",
-                "status": str(live.get("status") or "ONLINE").upper(),
+                "status": str(live.get("status") or "CONNECTING").upper(),
                 "is_paused": bool(live.get("is_paused", False)),
                 "active_matches": int(live.get("active_matches", 0) or 0),
                 "matches_played": int(live.get("matches_played", 0) or 0),
