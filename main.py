@@ -3,12 +3,10 @@ import asyncio
 import hashlib
 import json
 import os
-import random
 import re
 import secrets
 import sys
 import time
-import unicodedata
 import warnings
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
@@ -55,7 +53,6 @@ RELEASE_VERSION = "OB55"
 
 ACCOUNTS_FILE = os.path.join(CURRENT_DIR, "accounts.json")
 TOKEN_CACHE_FILE = os.path.join(CURRENT_DIR, "token_cache.json")
-DEVICES_FILE = os.path.join(CURRENT_DIR, "devices.json")
 GLORY_FILE = os.path.join(CURRENT_DIR, "glory.json")
 CLAN_HISTORY_FILE = os.path.join(CURRENT_DIR, "clan_history.json")
 USERS_FILE = os.path.join(CURRENT_DIR, "users.json")
@@ -77,8 +74,6 @@ AES_IV = bytes([54, 111, 121, 90, 68, 114, 50, 50, 69, 51, 121, 99, 104, 106, 77
 
 _sessions: Dict[str, dict] = {}
 _team_states: Dict[str, dict] = {}
-_global_match_counter: Dict[str, int] = {}
-_global_match_lock = asyncio.Lock()
 
 
 def _now_hms() -> str:
@@ -308,54 +303,27 @@ class BotState:
 
 bot_state = BotState()
 
-try:
-    import br_engine as _br_engine_mod
-except Exception as _br_imp_err:
-    _br_engine_mod = None
-    print_warning(f"[INIT] br_engine import warning: {_br_imp_err}")
 
-if _br_engine_mod is not None:
-    if callable(getattr(_br_engine_mod, "set_bot_state", None)):
+def _load_engine_module():
+    for mod_name in ("br_engine_2", "br_engine"):
         try:
-            _br_engine_mod.set_bot_state(bot_state)
-        except Exception as _sbs_err:
-            print_warning(f"[INIT] set_bot_state warning: {_sbs_err}")
-    elif hasattr(_br_engine_mod, "bot_state"):
-        try:
-            setattr(_br_engine_mod, "bot_state", bot_state)
+            mod = __import__(mod_name)
+            if callable(getattr(mod, "set_bot_state", None)):
+                mod.set_bot_state(bot_state)
+            elif hasattr(mod, "bot_state"):
+                setattr(mod, "bot_state", bot_state)
+            return mod
         except Exception:
-            pass
-
-
-def _get_max_concurrent_matches() -> int:
-    if _br_engine_mod is not None:
-        try:
-            return int(getattr(_br_engine_mod, "MAX_CONCURRENT_MATCHES", 0) or 0)
-        except Exception:
-            pass
-    return 0
-
-
-def _br_cache_get(uid: str) -> Optional[dict]:
-    if _br_engine_mod is not None and callable(getattr(_br_engine_mod, "cache_get", None)):
-        try:
-            return _br_engine_mod.cache_get(uid)
-        except Exception:
-            pass
+            continue
     return None
 
 
-def _br_cache_set(uid: str, entry: dict) -> None:
-    if _br_engine_mod is not None and callable(getattr(_br_engine_mod, "cache_set", None)):
-        try:
-            _br_engine_mod.cache_set(uid, entry)
-        except Exception:
-            pass
+_engine_mod = _load_engine_module()
 
 
 async def _start_guest_loop_safe(uid: str, pwd: str, region_override: str, clan_override: Optional[str], group_id: str) -> None:
-    if _br_engine_mod is not None and callable(getattr(_br_engine_mod, "account_loop_guest", None)):
-        await _br_engine_mod.account_loop_guest(
+    if _engine_mod is not None and callable(getattr(_engine_mod, "account_loop_guest", None)):
+        await _engine_mod.account_loop_guest(
             uid,
             pwd,
             region_override=region_override,
@@ -363,7 +331,6 @@ async def _start_guest_loop_safe(uid: str, pwd: str, region_override: str, clan_
             group_id=group_id,
         )
         return
-    bot_state.log(f"account_loop_guest unavailable for UID {uid}; keeping online status.", "warning")
     while not bot_state.is_paused(uid):
         bot_state.update_status(uid, "ONLINE", 0)
         await asyncio.sleep(5.0)
@@ -472,97 +439,6 @@ def load_all_team_files() -> list:
     return teams
 
 
-_token_cache_memo: Dict[str, Any] = {}
-_token_cache_memo_time: float = 0.0
-_TOKEN_CACHE_MEMO_TTL = 30.0
-
-
-def _json_serializer(obj):
-    if isinstance(obj, (bytes, bytearray)):
-        return {"__bytes_hex__": bytes(obj).hex()}
-    raise TypeError(f"Type {type(obj)} not serializable")
-
-
-def _json_deserializer(obj):
-    if isinstance(obj, dict):
-        if "__bytes_hex__" in obj and len(obj) == 1:
-            try:
-                return bytes.fromhex(obj["__bytes_hex__"])
-            except Exception:
-                return b""
-        return {k: _json_deserializer(v) for k, v in obj.items()}
-    if isinstance(obj, list):
-        return [_json_deserializer(x) for x in obj]
-    return obj
-
-
-def _load_token_cache() -> dict:
-    global _token_cache_memo, _token_cache_memo_time
-    now = time.time()
-    if _token_cache_memo and (now - _token_cache_memo_time) < _TOKEN_CACHE_MEMO_TTL:
-        return _token_cache_memo
-    if os.path.exists(TOKEN_CACHE_FILE):
-        try:
-            with open(TOKEN_CACHE_FILE, "r", encoding="utf-8") as f:
-                content = f.read().strip()
-            if content:
-                parsed = _json_deserializer(json.loads(content))
-                if isinstance(parsed, dict):
-                    _token_cache_memo = parsed
-                    _token_cache_memo_time = now
-                    return parsed
-        except Exception:
-            pass
-    return {}
-
-
-def _save_token_cache(cache: dict) -> None:
-    global _token_cache_memo, _token_cache_memo_time
-    try:
-        tmp = TOKEN_CACHE_FILE + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(cache, f, indent=2, default=_json_serializer)
-        os.replace(tmp, TOKEN_CACHE_FILE)
-        _token_cache_memo = cache
-        _token_cache_memo_time = time.time()
-    except Exception:
-        pass
-
-
-def cache_get(uid: str) -> Optional[dict]:
-    cache = _load_token_cache()
-    entry = cache.get(str(uid))
-    if not entry:
-        return None
-    ts = entry.get("cached_at") or entry.get("timestamp") or 0
-    if time.time() - ts > TOKEN_CACHE_TTL:
-        del cache[str(uid)]
-        _save_token_cache(cache)
-        return None
-    if isinstance(entry.get("aes_ak"), str) and entry["aes_ak"]:
-        try:
-            entry["aes_ak"] = bytes.fromhex(entry["aes_ak"])
-        except Exception:
-            entry["aes_ak"] = AES_KEY
-    if isinstance(entry.get("iv_i"), str) and entry["iv_i"]:
-        try:
-            entry["iv_i"] = bytes.fromhex(entry["iv_i"])
-        except Exception:
-            entry["iv_i"] = AES_IV
-    return entry
-
-
-def cache_set(uid: str, data: dict) -> None:
-    cache = _load_token_cache()
-    entry = dict(data)
-    jitter = random.uniform(-TOKEN_CACHE_TTL * 0.20, TOKEN_CACHE_TTL * 0.20)
-    now_t = time.time() + jitter
-    entry["timestamp"] = now_t
-    entry["cached_at"] = now_t
-    cache[str(uid)] = entry
-    _save_token_cache(cache)
-
-
 async def create_four_accounts(region: str, clan_id: str, count: int = 4, password_prefix: str = "BHX",
                                owner_username: Optional[str] = None, group_id: Optional[str] = None):
     bot_state.creating = True
@@ -581,9 +457,6 @@ async def create_four_accounts(region: str, clan_id: str, count: int = 4, passwo
     def _prog(s: str):
         bot_state.create_progress.append(s)
         bot_state.create_meta["stage_text"] = str(s)
-        low = str(s).lower()
-        if any(k in low for k in ("generated", "active guest", "account ", "saving", "token")):
-            bot_state.create_meta["step"] = max(2, bot_state.create_meta.get("step", 2))
         m = re.search(r"(\d+)\s*/\s*(\d+)", str(s))
         if m:
             try:
@@ -594,15 +467,12 @@ async def create_four_accounts(region: str, clan_id: str, count: int = 4, passwo
         bot_state.log(s, "info")
 
     try:
-        if not _GUEST_GEN_OK or AccountGenerator is None:
+        if AccountGenerator is None:
             _prog("AccountGenerator unavailable.")
             return []
 
         _prog(f"Generating {count} BHX accounts on {region}...")
-        bot_state.create_meta["step"] = 2
-        bot_state.create_meta["stage_text"] = f"Generating accounts · 0 of {count}"
         loop = asyncio.get_running_loop()
-
         accounts = await loop.run_in_executor(
             None,
             lambda: AccountGenerator.generate_batch(
@@ -621,7 +491,6 @@ async def create_four_accounts(region: str, clan_id: str, count: int = 4, passwo
 
         bot_state.create_meta["done"] = len(accounts)
         bot_state.create_meta["step"] = 3
-        bot_state.create_meta["stage_text"] = f"Preparing group for clan {clan_id}..."
 
         team_accounts = [
             {
@@ -645,66 +514,17 @@ async def create_four_accounts(region: str, clan_id: str, count: int = 4, passwo
         for a in accounts:
             uid_s = str(a["uid"])
             tok_val = a.get("jwt_token") or a.get("token")
-            if not tok_val:
-                continue
-            ak_val = a.get("aes_ak")
-            if isinstance(ak_val, str) and ak_val:
+            if tok_val and _engine_mod and callable(getattr(_engine_mod, "cache_set", None)):
                 try:
-                    ak_val = bytes.fromhex(ak_val)
+                    _engine_mod.cache_set(uid_s, dict(a, token=tok_val, region=region))
                 except Exception:
-                    ak_val = AES_KEY
-            elif not isinstance(ak_val, (bytes, bytearray)):
-                ak_val = AES_KEY
-
-            iv_val = a.get("iv_i")
-            if isinstance(iv_val, str) and iv_val:
+                    pass
+            if str(clan_id or "").isdigit() and tok_val and _engine_mod and callable(getattr(_engine_mod, "join_clan", None)):
                 try:
-                    iv_val = bytes.fromhex(iv_val)
+                    await _engine_mod.join_clan(tok_val, str(clan_id))
                 except Exception:
-                    iv_val = AES_IV
-            elif not isinstance(iv_val, (bytes, bytearray)):
-                iv_val = AES_IV
+                    pass
 
-            st_val = int(a.get("server_time") or time.time())
-
-            entry = {
-                "uid": uid_s,
-                "password": str(a["password"]),
-                "account_id": str(a.get("account_id") or uid_s),
-                "nickname": str(a.get("name") or a.get("nickname") or f"BHX_{uid_s[-4:]}"),
-                "region": region,
-                "level": int(a.get("level", 2) or 2),
-                "exp": int(a.get("exp", 48) or 48),
-                "likes": 0,
-                "token": tok_val,
-                "server_url": a.get("server_url") or "https://clientbp.ppmainecoonghj.com",
-                "functional_addrs": a.get("functional_addrs") or "202.81.106.94:39699",
-                "informational_addrs": a.get("informational_addrs") or "202.81.106.13:39801",
-                "access_token": a.get("access_token"),
-                "auth_type": "guest",
-                "auth_uid": uid_s,
-                "auth_password": str(a["password"]),
-                "release_version": "OB55",
-                "client_version": "1.132.21",
-                "aes_ak": ak_val,
-                "iv_i": iv_val,
-                "server_time": st_val,
-            }
-            _existing_c = _br_cache_get(uid_s) or cache_get(uid_s)
-            if not entry.get("access_token") and isinstance(_existing_c, dict) and _existing_c.get("access_token"):
-                entry["access_token"] = _existing_c["access_token"]
-            if entry.get("access_token"):
-                cache_set(uid_s, entry)
-                _br_cache_set(uid_s, entry)
-
-            if str(clan_id or "").isdigit() and _br_engine_mod and callable(getattr(_br_engine_mod, "join_clan", None)):
-                try:
-                    await _br_engine_mod.join_clan(tok_val, str(clan_id))
-                    _prog(f"Guild join request sent for {uid_s} -> {clan_id}")
-                except Exception as _je:
-                    _prog(f"Guild join note for {uid_s}: {_je}")
-
-        _prog(f"Launching {len(accounts)} BR Glory bot workers...")
         for i, a in enumerate(accounts):
             uid_s = str(a["uid"])
             acc_id_s = str(a.get("account_id") or uid_s)
@@ -720,7 +540,7 @@ async def create_four_accounts(region: str, clan_id: str, count: int = 4, passwo
                 group_id=gid,
                 clan_id=str(clan_id),
             )
-            bot_state.update_status(acc_id_s, "CONNECTING", 0)
+            bot_state.update_status(acc_id_s, "ONLINE", 0)
             task = asyncio.create_task(_start_guest_loop_safe(
                 uid_s,
                 a["password"],
@@ -732,10 +552,7 @@ async def create_four_accounts(region: str, clan_id: str, count: int = 4, passwo
             _prog(f"Bot worker {i+1}/{len(accounts)} active (UID: {a['uid']})")
             await asyncio.sleep(0.2)
 
-        bot_state.create_meta["stage_text"] = f"Group ready · {len(accounts)}/{count} bots live!"
-        _prog(f"All {len(accounts)} bots active & matchmaking!")
         return accounts
-
     except Exception as e:
         _prog(f"Error during squad creation: {e}")
         return []
@@ -763,36 +580,19 @@ async def api_stats(request):
         if not a.get("is_paused")
         and any(k in str(a.get("status", "")).upper() for k in ("ONLINE", "IN_MATCH", "SEARCHING", "IN_TEAM", "JOINING", "CONNECTING"))
     )
-    active_matches = sum(int(a.get("active_matches", 0) or 0) for a in accs)
+    active_matches = sum(int(a.get("active_matches", 0) or 0) for a in accs) if bot_state.push_active else 0
     uptime = max(1, int(time.time() - bot_state.start_time))
     uptime_h = max(0.016, uptime / 3600.0)
-    clan_hist = _load_clan_history()
-    teams_raw = load_all_team_files()
-    clan_summaries = {}
-    for cid in {str(t.get("clan_id") or "") for t in teams_raw if t.get("clan_id")}:
-        ch = clan_hist.get(cid, {})
-        latest = dict(_clan_info_cache.get(cid, {}).get("data") or ch.get("last_info") or {})
-        init_t = int(ch.get("initial_total_glory", latest.get("total_glory", 0)) or 0)
-        init_w = int(ch.get("initial_weekly_glory", latest.get("weekly_glory", 0)) or 0)
-        cur_t = int(latest.get("total_glory", 0) or 0)
-        cur_w = int(latest.get("weekly_glory", 0) or 0)
-        latest["clan_id"] = cid
-        latest["clan_name"] = latest.get("clan_name") or f"Guild {cid}"
-        latest["total_gained"] = max(0, cur_t - init_t) if bot_state.push_active else 0
-        latest["weekly_gained"] = max(0, cur_w - init_w) if bot_state.push_active else 0
-        latest["history"] = ch.get("history", [])[-40:] if bot_state.push_active else []
-        clan_summaries[cid] = latest
-
     shown_glory = int(bot_state.session_glory_gained) if bot_state.push_active else 0
 
     data = {
         "accounts": accs,
         "logs": bot_state.logs[-150:],
         "total_accounts": len(accs),
-        "total_online": online,
+        "total_online": online if bot_state.push_active else 0,
         "total_matches": bot_state.total_matches if bot_state.push_active else 0,
         "total_matches_started": bot_state.matches_started if bot_state.push_active else 0,
-        "total_active_matches": active_matches if bot_state.push_active else 0,
+        "total_active_matches": active_matches,
         "total_gained_exp": bot_state.total_exp_gained if bot_state.push_active else 0,
         "total_glory": shown_glory,
         "uptime": uptime,
@@ -802,8 +602,6 @@ async def api_stats(request):
         "create_meta": bot_state.create_meta,
         "create_progress": bot_state.create_progress[-30:],
         "team_size": sum(len(ts["peers"]) for ts in _team_states.values() if isinstance(ts, dict) and "peers" in ts),
-        "max_concurrent_matches": _get_max_concurrent_matches(),
-        "clans": clan_summaries,
     }
     return aiohttp.web.Response(
         text=json.dumps(data, default=str, ensure_ascii=False),
@@ -917,38 +715,6 @@ async def api_start_guild(request):
     if bot_state.creating:
         return aiohttp.web.json_response({"ok": False, "error": "Push / Squad creation already in progress"})
 
-    users = load_users()
-    u = users.get(s["username"])
-
-    if str(mode).lower() == "renewal":
-        existing_teams = load_all_team_files()
-        restarted = 0
-        for team in existing_teams:
-            if guild_id and str(team.get("clan_id", "")) != guild_id:
-                continue
-            gid = str(team.get("group_id") or team.get("clan_id") or "default")
-            t_reg = str(team.get("region") or region).upper()
-            t_clan = str(team.get("clan_id") or guild_id or "")
-            for a in team.get("accounts", []):
-                uid = str(a.get("uid", "")).strip()
-                pwd = str(a.get("password", "")).strip()
-                if uid and pwd:
-                    if uid in bot_state.account_workers and not bot_state.account_workers[uid].done():
-                        bot_state.account_workers[uid].cancel()
-                    bot_state.toggle_pause(uid, False)
-                    task = asyncio.create_task(_start_guest_loop_safe(
-                        uid,
-                        pwd,
-                        t_reg,
-                        t_clan or None,
-                        gid,
-                    ))
-                    bot_state.account_workers[uid] = task
-                    restarted += 1
-        bot_state.push_active = True
-        bot_state.log(f"Renewal triggered ({restarted} bot(s)) on {region}", "success")
-        return aiohttp.web.json_response({"ok": True, "message": f"Renewal started for {restarted} bot(s) ({region})"})
-
     try:
         count = int(mode)
     except Exception:
@@ -957,17 +723,6 @@ async def api_start_guild(request):
         count = 4
 
     bot_state.reset_for_new_push(region, guild_id, count)
-
-    if u is not None:
-        u.setdefault("guilds", []).append({
-            "guild_id": guild_id or "AUTO",
-            "clan_id": guild_id or "AUTO",
-            "count": count,
-            "region": region,
-            "at": time.time(),
-        })
-        save_users(users)
-
     asyncio.create_task(create_four_accounts(region, guild_id, count, "BHX", owner_username=s["username"]))
     return aiohttp.web.json_response({"ok": True, "message": f"Started {count} Bots ({region})"})
 
@@ -1017,467 +772,56 @@ async def api_change_password(request):
     return aiohttp.web.json_response({"ok": True, "username": target_display, "is_admin": True})
 
 
-_clan_info_cache: Dict[str, dict] = {}
-_CLAN_CACHE_TTL = 10.0
-
-
-async def _fast_refresh_clan_for_uid(uid: str):
-    try:
-        acc = bot_state.get_account(uid)
-        cid = str(acc.get("clan_id") or "")
-        reg = str(acc.get("region") or "IND").upper()
-        if cid and cid.isdigit():
-            await fetch_clan_info_live(cid, region=reg, force=True)
-    except Exception:
-        pass
-
-
-bot_state.on_match_complete_cb = _fast_refresh_clan_for_uid
-
-
-def _load_clan_history() -> dict:
-    if os.path.exists(CLAN_HISTORY_FILE):
-        try:
-            with open(CLAN_HISTORY_FILE, "r", encoding="utf-8") as f:
-                d = json.load(f)
-                return d if isinstance(d, dict) else {}
-        except Exception:
-            pass
-    return {}
-
-
-def _save_clan_history(data: dict) -> None:
-    try:
-        tmp = CLAN_HISTORY_FILE + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(data, f, indent=2)
-        os.replace(tmp, CLAN_HISTORY_FILE)
-    except Exception:
-        pass
-
-
-def _pick_clan_auth(region: str = "IND") -> Tuple[str, str]:
-    reg = str(region or "IND").upper()
-    default_url = "https://client.ind.freefiremobile.com" if reg == "IND" else (
-        "https://client.us.freefiremobile.com" if reg in ("BR", "US", "NA") else "https://clientbp.ppmainecoonghj.com"
-    )
-    for src in (list(bot_state.account_credentials.values()), list(_load_token_cache().values())):
-        for item in src:
-            if not isinstance(item, dict):
-                continue
-            tok = item.get("token") or item.get("jwt_token")
-            if tok:
-                srv = item.get("server_url") or default_url
-                return str(tok), str(srv).rstrip("/")
-    for acc in bot_state.accounts.values():
-        tok = acc.get("token")
-        if tok:
-            return str(tok), default_url
-    return "", default_url
-
-
-async def fetch_clan_info_live(clan_id: str, region: str = "IND", force: bool = False) -> dict:
-    cid = str(clan_id or "").strip()
-    if not cid or not cid.isdigit():
-        return {"ok": False, "clan_id": cid, "clan_name": f"Guild {cid}"}
-
-    now = time.time()
-    cached = _clan_info_cache.get(cid)
-    if not force and cached and (now - cached.get("ts", 0)) < _CLAN_CACHE_TTL:
-        return cached["data"]
-
-    hist = _load_clan_history()
-    ch = hist.setdefault(cid, {
-        "initial_total_glory": None,
-        "initial_weekly_glory": None,
-        "started_at": now,
-        "history": [],
-        "last_info": {},
-    })
-
-    info_res: Dict[str, Any] = {}
-    member_glory_map: Dict[str, int] = {}
-    tok, base_url = _pick_clan_auth(region)
-    if tok and _INFO_CLAN_PB_OK and infoClan_pb2 is not None:
-        try:
-            req_msg = infoClan_pb2.GuildReq()
-            req_msg.guildId = int(cid)
-            req_msg.garena = 1
-            payload = AES.new(AES_KEY, AES.MODE_CBC, AES_IV).encrypt(pad(req_msg.SerializeToString(), AES.block_size))
-            hdrs = {
-                "User-Agent": "UnityPlayer/2018.4.12f1 (UnityWebRequest/1.0, libcurl/8.5.0-DEV)",
-                "Accept": "*/*",
-                "Accept-Encoding": "deflate, gzip",
-                "Authorization": f"Bearer {tok}",
-                "Content-Type": "application/x-www-form-urlencoded",
-                "X-GA": "v1 1",
-                "X-GA-SV": str(int(now)),
-                "ReleaseVersion": RELEASE_VERSION,
-                "X-Unity-Version": "2018.4.12f1",
-                "Host": base_url.replace("https://", "").replace("http://", "").split("/")[0],
-            }
-            async with httpx.AsyncClient(timeout=8.0, verify=False) as hc:
-                r = await hc.post(f"{base_url}/GetClanMainPageInfo", headers=hdrs, content=payload)
-                if r.status_code == 200 and r.content and len(r.content) >= 10:
-                    resp_pb = infoClan_pb2.GuildInfoResponse()
-                    resp_pb.ParseFromString(r.content)
-                    gi = resp_pb.guildInfo
-                    if gi and (gi.clanName or gi.clanId):
-                        info_res = {
-                            "clan_id": str(gi.clanId or cid),
-                            "clan_name": str(gi.clanName or f"Guild {cid}"),
-                            "captain_uid": int(gi.captainUid or 0),
-                            "level": int(gi.clanLevel or 1),
-                            "capacity": int(gi.capacity or 55),
-                            "member_count": int(gi.memberNum or 0),
-                            "slogan": str(gi.slogan or gi.description or ""),
-                            "region": str(gi.region or region or "IND"),
-                            "honor_points": int(gi.honorPoints or 0),
-                            "total_glory": int(gi.totalActivity or 0),
-                            "weekly_glory": int(gi.weeklyActivity or 0),
-                            "next_reward_at": int(resp_pb.nextRewardAt or 0),
-                        }
-                try:
-                    rm = await hc.post(f"{base_url}/GetClanMembers", headers=hdrs, content=payload)
-                    if rm.status_code == 200 and rm.content and len(rm.content) >= 10:
-                        m_pb = infoClan_pb2.GuildInfoResponse()
-                        m_pb.ParseFromString(rm.content)
-                        for m in m_pb.members:
-                            muid = str(getattr(m.basicInfo, "uid", 0) or 0)
-                            if muid and muid != "0":
-                                member_glory_map[muid] = int(getattr(m, "weeklyActivity", 0) or getattr(m, "contribution", 0) or 0)
-                except Exception:
-                    pass
-        except Exception:
-            pass
-
-    if not info_res:
-        info_res = dict(ch.get("last_info") or {})
-        info_res.setdefault("clan_id", cid)
-        info_res.setdefault("clan_name", f"Guild {cid}")
-        info_res.setdefault("captain_uid", 0)
-        info_res.setdefault("level", 1)
-        info_res.setdefault("capacity", 55)
-        info_res.setdefault("member_count", 0)
-        info_res.setdefault("slogan", "")
-        info_res.setdefault("region", str(region or "IND").upper())
-        info_res.setdefault("honor_points", 0)
-        info_res.setdefault("total_glory", 0)
-        info_res.setdefault("weekly_glory", 0)
-        info_res.setdefault("next_reward_at", 0)
-
-    cur_t = int(info_res.get("total_glory", 0) or 0)
-    cur_w = int(info_res.get("weekly_glory", 0) or 0)
-
-    if ch.get("initial_total_glory") is None and cur_t > 0:
-        ch["initial_total_glory"] = cur_t
-    if ch.get("initial_weekly_glory") is None or (cur_w > 0 and cur_w < int(ch.get("initial_weekly_glory") or 0)):
-        ch["initial_weekly_glory"] = cur_w
-
-    init_t = int(ch.get("initial_total_glory") or 0)
-    init_w = int(ch.get("initial_weekly_glory") or 0)
-    total_gained = max(0, cur_t - init_t)
-    weekly_gained = max(0, cur_w - init_w)
-
-    pts = list(ch.get("history") or [])
-    last_pt = pts[-1] if pts else None
-    should_append = (
-        last_pt is None
-        or (now - float(last_pt.get("t", 0))) >= 45
-        or last_pt.get("weekly_glory") != cur_w
-        or last_pt.get("total_glory") != cur_t
-    )
-    if should_append:
-        pts.append({
-            "t": int(now),
-            "time": datetime.now().strftime("%H:%M"),
-            "total_glory": cur_t,
-            "weekly_glory": cur_w,
-            "weekly_gained": weekly_gained,
-            "total_gained": total_gained,
-        })
-        if len(pts) > 40:
-            pts = pts[-40:]
-    ch["history"] = pts
-    ch["last_info"] = info_res
-    if member_glory_map:
-        ch["member_glory"] = member_glory_map
-        init_mg = ch.setdefault("initial_member_glory", {})
-        for muid, mval in member_glory_map.items():
-            if muid not in init_mg or (mval > 0 and init_mg.get(muid, 0) == 0):
-                init_mg[muid] = int(mval)
-    hist[cid] = ch
-    _save_clan_history(hist)
-
-    out = {
-        "ok": True,
-        **info_res,
-        "initial_total_glory": init_t,
-        "initial_weekly_glory": init_w,
-        "total_gained": total_gained,
-        "weekly_gained": weekly_gained,
-        "history": pts,
-        "member_glory": ch.get("member_glory", {}),
-        "updated_at": int(now),
-    }
-    _clan_info_cache[cid] = {"ts": now, "data": out}
-    return out
-
-
 async def api_teams(request):
+    if not bot_state.push_active:
+        return aiohttp.web.json_response({"ok": True, "teams": []})
     teams = load_all_team_files()
-    hist = _load_clan_history()
-    now = time.time()
     enriched = []
-    stale_clans = set()
     for t in teams:
         t_copy = dict(t)
-        cid = str(t.get("clan_id") or "")
-        reg = str(t.get("region") or "IND").upper()
-        cached_c = _clan_info_cache.get(cid)
-        if cid and (not cached_c or (now - cached_c.get("ts", 0)) >= _CLAN_CACHE_TTL):
-            stale_clans.add((cid, reg))
-        c_data = dict((cached_c or {}).get("data") or hist.get(cid, {}).get("last_info") or {})
-        ch_rec = hist.get(cid, {})
-        member_glory_map = ch_rec.get("member_glory", {})
-        init_member_glory_map = ch_rec.get("initial_member_glory", {})
-
         bots_live = []
-        active_list = []
-        played_list = []
-        total_exp_gained = 0
-        group_member_glory = 0
-        group_member_gained = 0
-        alive = 0
         for a in t.get("accounts", []):
             auid = str(a.get("uid", ""))
             gid = str(a.get("account_id", "") or auid)
             live = bot_state.get_account(auid) or bot_state.get_account(gid)
-            st = str(live.get("status") or "CONNECTING").upper()
-            paused = bool(live.get("is_paused") or st == "PAUSED")
-            am = int(live.get("active_matches", 0) or 0)
-            mp = int(live.get("matches_played", live.get("matches", 0)) or 0)
-            gx = int(live.get("gained_exp", 0) or 0)
-            mg = int(member_glory_map.get(gid) or member_glory_map.get(auid) or 0)
-            img = int(init_member_glory_map.get(gid) or init_member_glory_map.get(auid) or 0)
-            mg_gain = max(0, mg - img) if img > 0 else mg
-            group_member_glory += mg
-            group_member_gained += mg_gain
-            if not paused and any(k in st for k in ("ONLINE", "IN_MATCH", "SEARCHING", "IN_TEAM", "JOINING", "CONNECTING")):
-                alive += 1
-            active_list.append(am)
-            played_list.append(mp)
-            total_exp_gained += gx
             bots_live.append({
                 "uid": str(live.get("uid") or gid),
                 "auth_uid": auid,
                 "nickname": live.get("nickname") or a.get("nickname") or f"BHX_{auid[-4:]}",
-                "status": st,
-                "is_paused": paused,
-                "active_matches": am,
-                "matches_played": mp,
+                "status": str(live.get("status") or "ONLINE").upper(),
+                "is_paused": bool(live.get("is_paused", False)),
+                "active_matches": int(live.get("active_matches", 0) or 0),
+                "matches_played": int(live.get("matches_played", 0) or 0),
                 "level": int(live.get("level") or a.get("level") or 2),
-                "exp": int(live.get("exp") or a.get("exp") or 48),
-                "gained_exp": gx,
-                "clan_glory": mg,
-                "gained_glory": mg_gain,
-                "last_match_time": live.get("last_match_time") or "Ready",
+                "gained_glory": 0,
             })
-
-        active_matches = max(active_list) if active_list else 0
-        matches_played = max(played_list) if played_list else 0
-
-        cur_t = int(c_data.get("total_glory", 0) or 0)
-        cur_w = int(c_data.get("weekly_glory", 0) or 0)
-        init_t = int(ch_rec.get("initial_total_glory", cur_t) or 0)
-        init_w = int(ch_rec.get("initial_weekly_glory", cur_w) or 0)
-        c_summary = {
-            "clan_id": cid,
-            "clan_name": c_data.get("clan_name") or f"Guild {cid}",
-            "level": int(c_data.get("level", 1) or 1),
-            "slogan": str(c_data.get("slogan") or ""),
-            "captain_uid": int(c_data.get("captain_uid", 0) or 0),
-            "member_count": int(c_data.get("member_count", 0) or 0),
-            "capacity": int(c_data.get("capacity", 55) or 55),
-            "region": str(c_data.get("region") or reg),
-            "total_glory": cur_t,
-            "weekly_glory": cur_w,
-            "initial_total_glory": init_t,
-            "initial_weekly_glory": init_w,
-            "total_gained": max(0, cur_t - init_t),
-            "weekly_gained": max(0, cur_w - init_w),
-            "history": ch_rec.get("history", [])[-40:],
-        }
-
-        t_copy["clan_name"] = c_summary["clan_name"]
-        t_copy["clan_info"] = c_summary
-        t_copy["group_glory"] = group_member_glory if group_member_glory > 0 else (total_exp_gained + matches_played * 40)
-        t_copy["group_glory_gained"] = group_member_gained
         t_copy["bots_live"] = bots_live
-        t_copy["alive_bots"] = alive
-        t_copy["active_matches"] = active_matches
-        t_copy["matches_played"] = matches_played
-        t_copy["total_gained_exp"] = total_exp_gained
-        t_copy["uptime_seconds"] = max(1, int(now - max(float(t.get("created_at") or bot_state.start_time), bot_state.start_time)))
+        t_copy["group_glory_gained"] = int(bot_state.session_glory_gained)
         enriched.append(t_copy)
-
-    for cid, reg in stale_clans:
-        try:
-            asyncio.create_task(fetch_clan_info_live(cid, region=reg))
-        except Exception:
-            pass
-    return aiohttp.web.json_response({"ok": True, "teams": enriched, "max_concurrent_matches": _get_max_concurrent_matches()})
+    return aiohttp.web.json_response({"ok": True, "teams": enriched})
 
 
 def create_web_app() -> aiohttp.web.Application:
     app = aiohttp.web.Application()
-
     app.router.add_get("/", serve_index)
     app.router.add_get("/index", serve_index)
     app.router.add_get("/login", serve_index)
     app.router.add_get("/dashboard", serve_index)
-
     if os.path.exists(ASSETS_DIR):
         app.router.add_static("/assets/", ASSETS_DIR, name="assets")
-
     app.router.add_get("/api/ping", api_ping)
     app.router.add_get("/api/stats", api_stats)
     app.router.add_get("/api/state", api_state)
     app.router.add_get("/api/progress", api_progress)
     app.router.add_post("/api/logs/clear", api_logs_clear)
-
     app.router.add_post("/api/account/pause_all", api_account_pause_all)
     app.router.add_get("/api/teams", api_teams)
-
     app.router.add_post("/api/auth/login", api_login)
     app.router.add_post("/api/auth/logout", api_logout)
     app.router.add_get("/api/auth/me", api_me)
     app.router.add_post("/api/user/start_guild", api_start_guild)
     app.router.add_post("/api/user/change_password", api_change_password)
-
     return app
-
-
-async def _load_and_start_existing_bots() -> int:
-    started = 0
-    existing_teams = load_all_team_files()
-    if existing_teams:
-        print_info(f"Auto-loading {len(existing_teams)} squad team(s) from {TEAMS_DIR}...")
-        for team in existing_teams:
-            gid = team.get("group_id", "default")
-            reg = team.get("region", "IND")
-            clan = team.get("clan_id", "")
-            for a in team.get("accounts", []):
-                uid = str(a.get("uid", "")).strip()
-                pwd = str(a.get("password", "")).strip()
-                if uid and pwd and uid not in bot_state.account_workers:
-                    ak_val = a.get("aes_ak")
-                    if isinstance(ak_val, str) and ak_val:
-                        try:
-                            ak_val = bytes.fromhex(ak_val)
-                        except Exception:
-                            ak_val = AES_KEY
-                    elif not isinstance(ak_val, (bytes, bytearray)):
-                        ak_val = AES_KEY
-
-                    iv_val = a.get("iv_i")
-                    if isinstance(iv_val, str) and iv_val:
-                        try:
-                            iv_val = bytes.fromhex(iv_val)
-                        except Exception:
-                            iv_val = AES_IV
-                    elif not isinstance(iv_val, (bytes, bytearray)):
-                        iv_val = AES_IV
-
-                    st_val = int(a.get("server_time") or time.time())
-                    tok_val = a.get("jwt_token") or a.get("token")
-
-                    cached_entry = {
-                        "uid": uid,
-                        "password": pwd,
-                        "account_id": str(a.get("account_id") or uid),
-                        "nickname": str(a.get("nickname") or f"BHX_{uid[-4:]}"),
-                        "region": reg,
-                        "level": int(a.get("level", 2) or 2),
-                        "exp": int(a.get("exp", 48) or 48),
-                        "likes": 0,
-                        "token": tok_val,
-                        "server_url": a.get("server_url") or "https://clientbp.ppmainecoonghj.com",
-                        "functional_addrs": a.get("functional_addrs") or "202.81.106.94:39699",
-                        "informational_addrs": a.get("informational_addrs") or "202.81.106.13:39801",
-                        "access_token": a.get("access_token"),
-                        "auth_type": "guest",
-                        "auth_uid": uid,
-                        "auth_password": pwd,
-                        "release_version": RELEASE_VERSION,
-                        "client_version": "1.132.21",
-                        "aes_ak": ak_val,
-                        "iv_i": iv_val,
-                        "server_time": st_val,
-                    }
-                    _existing_c = _br_cache_get(uid) or cache_get(uid)
-                    if not cached_entry.get("access_token") and isinstance(_existing_c, dict) and _existing_c.get("access_token"):
-                        cached_entry["access_token"] = _existing_c["access_token"]
-                    if tok_val and cached_entry.get("access_token"):
-                        cache_set(uid, cached_entry)
-                        _br_cache_set(uid, cached_entry)
-                    bot_state.register_account(
-                        uid=str(cached_entry["account_id"]),
-                        nickname=cached_entry["nickname"],
-                        region=reg,
-                        level=cached_entry["level"],
-                        exp=cached_entry["exp"],
-                        likes=0,
-                        token=tok_val,
-                        auth_uid=uid,
-                        group_id=gid,
-                        clan_id=str(clan),
-                    )
-                    bot_state.update_status(str(cached_entry["account_id"]), "CONNECTING", 0)
-
-                    task = asyncio.create_task(_start_guest_loop_safe(
-                        uid,
-                        pwd,
-                        reg,
-                        clan or None,
-                        gid,
-                    ))
-                    bot_state.account_workers[uid] = task
-                    started += 1
-                    print_success(f"Loaded squad bot UID: {uid} | Group: {gid} | Clan: {clan}")
-                    await asyncio.sleep(0.2)
-
-    if started == 0 and os.path.exists(ACCOUNTS_FILE):
-        try:
-            with open(ACCOUNTS_FILE, "r", encoding="utf-8") as f:
-                raw_accs = json.load(f) or []
-            if isinstance(raw_accs, list) and raw_accs:
-                print_info(f"Auto-loading {len(raw_accs)} account(s) from {ACCOUNTS_FILE}...")
-                for idx, a in enumerate(raw_accs):
-                    if not isinstance(a, dict):
-                        continue
-                    uid = str(a.get("uid", "")).strip()
-                    pwd = str(a.get("password", "")).strip()
-                    if not uid or not pwd or uid in bot_state.account_workers:
-                        continue
-                    reg = str(a.get("region") or "IND").upper()
-                    clan = str(a.get("clan_id") or "").strip()
-                    gid = f"squad_{(idx // 4) + 1}"
-                    task = asyncio.create_task(_start_guest_loop_safe(
-                        uid,
-                        pwd,
-                        reg,
-                        clan or None,
-                        gid,
-                    ))
-                    bot_state.account_workers[uid] = task
-                    started += 1
-                    print_success(f"Loaded bot UID: {uid} | Group: {gid}")
-                    await asyncio.sleep(0.2)
-        except Exception as e:
-            print_error(f"Failed loading {ACCOUNTS_FILE}: {e}")
-
-    return started
 
 
 async def run_web_server():
@@ -1488,7 +832,6 @@ async def run_web_server():
     site = aiohttp.web.TCPSite(runner, WEB_HOST, WEB_PORT)
     await site.start()
     print_success(f"BHX BR RANK GLORY Web Server running on http://{WEB_HOST}:{WEB_PORT}")
-    await _load_and_start_existing_bots()
     while True:
         await asyncio.sleep(3600)
 
