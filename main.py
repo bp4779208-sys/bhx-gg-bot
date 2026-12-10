@@ -291,7 +291,7 @@ bot_state = BotState()
 
 
 def _load_engine_module():
-    for mod_name in ("br_engine_2", "br_engine"):
+    for mod_name in ("br_engine", "br_engine_2"):
         try:
             mod = __import__(mod_name)
             if callable(getattr(mod, "set_bot_state", None)):
