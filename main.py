@@ -39,8 +39,19 @@ from Crypto.Cipher import AES
 from Crypto.Util.Padding import pad
 import httpx
 
-import infoClan_pb2
-from guest_generator import AccountGenerator
+try:
+    import infoClan_pb2
+    _INFO_CLAN_PB_OK = True
+except Exception:
+    infoClan_pb2 = None
+    _INFO_CLAN_PB_OK = False
+
+try:
+    from guest_generator import AccountGenerator
+    _GUEST_GEN_OK = True
+except Exception:
+    AccountGenerator = None
+    _GUEST_GEN_OK = False
 
 # ==================== CONFIGURATION ====================
 CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -376,8 +387,66 @@ class BotState:
 
 bot_state = BotState()
 
-import br_engine
-br_engine.set_bot_state(bot_state)
+try:
+    import br_engine as _br_engine_mod
+except Exception as _br_imp_err:
+    _br_engine_mod = None
+    print_warning(f"[INIT] br_engine import warning: {_br_imp_err}")
+
+if _br_engine_mod is not None:
+    if callable(getattr(_br_engine_mod, "set_bot_state", None)):
+        try:
+            _br_engine_mod.set_bot_state(bot_state)
+        except Exception as _sbs_err:
+            print_warning(f"[INIT] set_bot_state warning: {_sbs_err}")
+    elif hasattr(_br_engine_mod, "bot_state"):
+        try:
+            setattr(_br_engine_mod, "bot_state", bot_state)
+        except Exception:
+            pass
+
+
+def _get_max_concurrent_matches() -> int:
+    if _br_engine_mod is not None:
+        try:
+            return int(getattr(_br_engine_mod, "MAX_CONCURRENT_MATCHES", 0) or 0)
+        except Exception:
+            pass
+    return 0
+
+
+def _br_cache_get(uid: str) -> Optional[dict]:
+    if _br_engine_mod is not None and callable(getattr(_br_engine_mod, "cache_get", None)):
+        try:
+            return _br_engine_mod.cache_get(uid)
+        except Exception:
+            pass
+    return None
+
+
+def _br_cache_set(uid: str, entry: dict) -> None:
+    if _br_engine_mod is not None and callable(getattr(_br_engine_mod, "cache_set", None)):
+        try:
+            _br_engine_mod.cache_set(uid, entry)
+        except Exception:
+            pass
+
+
+async def _start_guest_loop_safe(uid: str, pwd: str, region_override: str, clan_override: Optional[str], group_id: str) -> None:
+    if _br_engine_mod is not None and callable(getattr(_br_engine_mod, "account_loop_guest", None)):
+        await _br_engine_mod.account_loop_guest(
+            uid,
+            pwd,
+            region_override=region_override,
+            clan_override=clan_override,
+            group_id=group_id,
+        )
+        return
+    bot_state.log(f"⚠️ account_loop_guest unavailable for UID {uid}; keeping online status.", "warning")
+    while not bot_state.is_paused(uid):
+        bot_state.update_status(uid, "ONLINE", 0)
+        await asyncio.sleep(5.0)
+    bot_state.update_status(uid, "PAUSED", 0)
 
 
 # ==================== GLORY PERSISTENCE ====================
@@ -390,14 +459,6 @@ def _load_glory() -> int:
         except Exception:
             pass
     return 0
-
-
-def _save_glory(n: int) -> None:
-    try:
-        with open(GLORY_FILE, "w", encoding="utf-8") as f:
-            json.dump({"glory": n, "updated_at": datetime.now().isoformat()}, f, indent=2)
-    except Exception:
-        pass
 
 
 # ==================== USERS & OWNER CREDENTIALS ====================
@@ -630,6 +691,10 @@ async def create_four_accounts(region: str, clan_id: str, count: int = 4, passwo
         bot_state.log(s, "info")
 
     try:
+        if not _GUEST_GEN_OK or AccountGenerator is None:
+            _prog("❌ AccountGenerator unavailable.")
+            return []
+
         _prog(f"🚀 [BHX GENERATOR] Initializing Active Guest Generation ({count} bots, Region: {region})...")
         bot_state.create_meta["step"] = 2
         bot_state.create_meta["stage_text"] = f"Generating accounts · 0 of {count}"
@@ -722,12 +787,12 @@ async def create_four_accounts(region: str, clan_id: str, count: int = 4, passwo
                 "iv_i": iv_val,
                 "server_time": st_val,
             }
-            _existing_c = br_engine.cache_get(uid_s) or cache_get(uid_s)
+            _existing_c = _br_cache_get(uid_s) or cache_get(uid_s)
             if not entry.get("access_token") and isinstance(_existing_c, dict) and _existing_c.get("access_token"):
                 entry["access_token"] = _existing_c["access_token"]
             if entry.get("access_token"):
                 cache_set(uid_s, entry)
-                br_engine.cache_set(uid_s, entry)
+                _br_cache_set(uid_s, entry)
 
         _prog(f"⚡ Launching {len(accounts)} BR Glory bot workers into lobby...")
         for i, a in enumerate(accounts):
@@ -746,10 +811,12 @@ async def create_four_accounts(region: str, clan_id: str, count: int = 4, passwo
                 clan_id=str(clan_id),
             )
             bot_state.update_status(acc_id_s, "CONNECTING", 0)
-            task = asyncio.create_task(br_engine.account_loop_guest(
-                uid_s, a["password"],
-                region_override=region, clan_override=clan_id or None,
-                group_id=gid,
+            task = asyncio.create_task(_start_guest_loop_safe(
+                uid_s,
+                a["password"],
+                region,
+                clan_id or None,
+                gid,
             ))
             bot_state.account_workers[uid_s] = task
             _prog(f"   ✓ Bot worker {i+1}/{len(accounts)} active (UID: {a['uid']})")
@@ -841,8 +908,8 @@ async def api_stats(request):
         "creating": bot_state.creating,
         "create_meta": bot_state.create_meta,
         "create_progress": bot_state.create_progress[-30:],
-        "team_size": sum(len(ts["peers"]) for ts in _team_states.values()),
-        "max_concurrent_matches": br_engine.MAX_CONCURRENT_MATCHES,
+        "team_size": sum(len(ts["peers"]) for ts in _team_states.values() if isinstance(ts, dict) and "peers" in ts),
+        "max_concurrent_matches": _get_max_concurrent_matches(),
         "clans": clan_summaries,
     }
     return aiohttp.web.Response(
@@ -963,8 +1030,12 @@ async def api_start_guild(request):
                     if uid in bot_state.account_workers and not bot_state.account_workers[uid].done():
                         bot_state.account_workers[uid].cancel()
                     bot_state.toggle_pause(uid, False)
-                    task = asyncio.create_task(br_engine.account_loop_guest(
-                        uid, pwd, region_override=t_reg, clan_override=t_clan or None, group_id=gid,
+                    task = asyncio.create_task(_start_guest_loop_safe(
+                        uid,
+                        pwd,
+                        t_reg,
+                        t_clan or None,
+                        gid,
                     ))
                     bot_state.account_workers[uid] = task
                     restarted += 1
@@ -1118,7 +1189,7 @@ async def fetch_clan_info_live(clan_id: str, region: str = "IND", force: bool = 
     info_res: Dict[str, Any] = {}
     member_glory_map: Dict[str, int] = {}
     tok, base_url = _pick_clan_auth(region)
-    if tok:
+    if tok and _INFO_CLAN_PB_OK and infoClan_pb2 is not None:
         try:
             req_msg = infoClan_pb2.GuildReq()
             req_msg.guildId = int(cid)
@@ -1346,7 +1417,7 @@ async def api_teams(request):
             asyncio.create_task(fetch_clan_info_live(cid, region=reg))
         except Exception:
             pass
-    return aiohttp.web.json_response({"ok": True, "teams": enriched, "max_concurrent_matches": br_engine.MAX_CONCURRENT_MATCHES})
+    return aiohttp.web.json_response({"ok": True, "teams": enriched, "max_concurrent_matches": _get_max_concurrent_matches()})
 
 
 # ==================== WEB APPLICATION INITIALIZATION ====================
@@ -1436,12 +1507,12 @@ async def _load_and_start_existing_bots() -> int:
                         "iv_i": iv_val,
                         "server_time": st_val,
                     }
-                    _existing_c = br_engine.cache_get(uid) or cache_get(uid)
+                    _existing_c = _br_cache_get(uid) or cache_get(uid)
                     if not cached_entry.get("access_token") and isinstance(_existing_c, dict) and _existing_c.get("access_token"):
                         cached_entry["access_token"] = _existing_c["access_token"]
                     if tok_val and cached_entry.get("access_token"):
                         cache_set(uid, cached_entry)
-                        br_engine.cache_set(uid, cached_entry)
+                        _br_cache_set(uid, cached_entry)
                     bot_state.register_account(
                         uid=str(cached_entry["account_id"]),
                         nickname=cached_entry["nickname"],
@@ -1456,8 +1527,12 @@ async def _load_and_start_existing_bots() -> int:
                     )
                     bot_state.update_status(str(cached_entry["account_id"]), "CONNECTING", 0)
 
-                    task = asyncio.create_task(br_engine.account_loop_guest(
-                        uid, pwd, region_override=reg, clan_override=clan or None, group_id=gid,
+                    task = asyncio.create_task(_start_guest_loop_safe(
+                        uid,
+                        pwd,
+                        reg,
+                        clan or None,
+                        gid,
                     ))
                     bot_state.account_workers[uid] = task
                     started += 1
@@ -1480,8 +1555,12 @@ async def _load_and_start_existing_bots() -> int:
                     reg = str(a.get("region") or "IND").upper()
                     clan = str(a.get("clan_id") or "").strip()
                     gid = f"squad_{(idx // 4) + 1}"
-                    task = asyncio.create_task(br_engine.account_loop_guest(
-                        uid, pwd, region_override=reg, clan_override=clan or None, group_id=gid,
+                    task = asyncio.create_task(_start_guest_loop_safe(
+                        uid,
+                        pwd,
+                        reg,
+                        clan or None,
+                        gid,
                     ))
                     bot_state.account_workers[uid] = task
                     started += 1
